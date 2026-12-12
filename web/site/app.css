@@ -24,24 +24,23 @@ button, select, input { font: inherit; }
          cursor: pointer; padding: 0 .2em; line-height: 1.1; flex: 1; }
 #header:hover .arrow { color: #888; }
 .arrow:hover { color: #ff0 !important; }
-#row1, #row2 { display: flex; gap: .3vw; min-width: 0; }
+#row1, #row2 { display: flex; gap: .3vw; min-width: 0; font-size: .92em; }
 .sel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #yearbtn { flex: 0 1 auto; }
 #monthbtn { flex: 1 1 auto; }
-.sel::after { content: " \25BE"; }
 #morebtn { flex: 0 0 auto; }
 #searchbox { flex: 1; min-width: 0; height: var(--lh); background: #000; color: #fff;
              border: 1px solid #555; padding: 0 .3em; }
-#picname { color: #ff0; min-height: var(--lh); line-height: var(--lh); overflow: hidden;
+#picname { font-size: .92em; color: #ff0; min-height: var(--lh); line-height: var(--lh); overflow: hidden;
            text-overflow: ellipsis; white-space: nowrap; }
 #navg { flex: 1; overflow-y: auto; overflow-x: hidden; padding-right: .2vw; line-height: 1.35; }
-#navg .bb { display: block; width: 100%; text-align: left; background: transparent; color: #fff;
+#navg .bb { font-size: .83em; display: block; width: 100%; text-align: left; background: transparent; color: #fff;
             border: none; padding: .15vh .2vw; cursor: pointer; border-radius: 3px; }
 #navg .bb:hover { background: #333; }
 #navg .bb.cur { background: #fff; color: #c00; }
 #navg .bb.vid::before { content: "\25B6\00a0"; color: #0ff; }
 #navg details.sec { margin-top: 1.4vh; }
-#navg details.sec > summary { list-style: none; cursor: pointer; color: #0ff; font-weight: bold;
+#navg details.sec > summary { font-size: .92em; list-style: none; cursor: pointer; color: #0ff; font-weight: bold;
                               padding: .15vh .2vw; border-radius: 3px; }
 #navg details.sec > summary::-webkit-details-marker { display: none; }
 #navg details.sec > summary::before { content: "\25CF\00a0"; }
@@ -71,7 +70,7 @@ button, select, input { font: inherit; }
         padding: 4px; background: #111; border: 1px solid #888; border-radius: 4px;
         box-shadow: 0 4px 20px rgba(0,0,0,.6); }
 #menu.on { display: grid; }
-#menu .mi { background: #222; color: #ff0; border: 1px solid #444; border-radius: 3px; cursor: pointer;
+#menu .mi { font-size: .92em; background: #222; color: #ff0; border: 1px solid #444; border-radius: 3px; cursor: pointer;
             text-align: left; white-space: nowrap; padding: 0 .6em; height: var(--lh); }
 #menu .mi:hover { border-color: #ff0; }
 #menu .mi.cur { background: #fff; color: #c00; }
@@ -108,7 +107,6 @@ body.mobile #header, body.mobile #navg, body.mobile .donly,
 body.mobile #morebtn { display: none !important; }
 body.mobile #row1 { flex: 1 1 48%; }
 body.mobile #yearbtn { flex: 0 0 auto; }
-body.mobile .sel::after { content: ""; }
 body.mobile #row2 { flex: 1 1 48%; }
 body.mobile #picname { flex: 1 1 100%; font-size: .85em; line-height: 3vh; min-height: 3vh; }
 body.mobile #photodiv { flex: 1; height: auto; width: 100%; }
