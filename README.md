@@ -47,8 +47,8 @@ Album names are split on `/` into up to three levels: **group / album / section*
 * Albums in a year: months newest first, then other albums A to Z. Other groups: A to Z.
 * Inside an album: its own photos and videos by date taken, then each section (sub-album) as a
   heading followed by its photos, sections ordered by their earliest photo. A section's heading
-  is the first paragraph of the sub-album's description (else its name); the rest of the
-  description is shown with the album's diary. PDF pages (`name-p-1.jpg`, `name-p-2.jpg`, ...)
+  is the first paragraph of the sub-album's description when that is short (60 characters or
+  less), else the sub-album's name; the rest of the description is shown with the album's diary. PDF pages (`name-p-1.jpg`, `name-p-2.jpg`, ...)
   are in page order. A photo that is both in an album and in one of its sections (e.g. the
   album's cover, kept in both in Immich) is shown once, in the section.
 * **Next always moves forward in time**, including from the end of one album into the next, so
@@ -110,6 +110,7 @@ Info/Help in More lists everything. In short:
 | `WEB_PORT` | 8080 | Port on this machine |
 | `IMMICH_NETWORK` | immich_default | Immich's Docker network |
 | `CACHE_SIZE` | 10g | Disk for cached thumbnails and previews |
+| `PREVIEW_SIZE` | 1440 | Immich's preview size (Administration > Settings > Image); photos no larger, and GIFs, are shown as the original file |
 
 After changing `.env`: `docker compose up -d`. To rebuild the data now instead of waiting:
 `docker compose restart builder`.

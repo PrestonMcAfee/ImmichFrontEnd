@@ -1,5 +1,5 @@
 /* Immich front end. Two layouts: body.desktop (wider than tall) and body.mobile. */
-:root { --hdr: #003333; --lw: 18%; --fs: 2vh; --lh: 3vh; }
+:root { --hdr: #003333; --lw: 18%; --fs: 1.8vh; --lh: 3vh; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { background: var(--hdr); color: #fff; font-family: Arial, Roboto, sans-serif;
@@ -39,7 +39,7 @@ button, select, input { font: inherit; }
 #navg .bb:hover { background: #333; }
 #navg .bb.cur { background: #fff; color: #c00; }
 #navg .bb.vid::before { content: "\25B6\00a0"; color: #0ff; }
-#navg details.sec { margin-top: 1.4vh; }
+#navg details.sec { margin: 0; }
 #navg details.sec > summary { font-size: .92em; list-style: none; cursor: pointer; color: #0ff; font-weight: bold;
                               padding: .15vh .2vw; border-radius: 3px; }
 #navg details.sec > summary::-webkit-details-marker { display: none; }
@@ -47,7 +47,7 @@ button, select, input { font: inherit; }
 #navg details.sec[open] > summary::before { content: "\25CB\00a0"; }
 #navg details.sec > summary:hover { background: #333; }
 #navg details.sec > summary .n { color: #888; font-weight: normal; }
-#navg details.sec[open] { padding-bottom: .6vh; }
+
 #navg .dia { color: #f0f; }
 #navg .foot { color: #888; margin: 1vh .2vw; font-size: .85em; }
 
@@ -64,6 +64,12 @@ button, select, input { font: inherit; }
 #photodiv.video #displaytags { bottom: auto; top: 0; }
 #loadtime { color: #888; }
 #cntrl { display: none; }
+#dlbtn { position: absolute; top: .6vh; right: .6vw; z-index: 5; width: 2.2em; height: 2.2em;
+         display: flex; align-items: center; justify-content: center; border-radius: 50%;
+         background: rgba(0,0,0,.45); color: #fff; text-decoration: none; font-size: 1.2em; opacity: .55; }
+#dlbtn:hover { opacity: 1; color: #ff0; }
+#dlbtn.off { display: none; }
+#photodiv.video #dlbtn { top: auto; bottom: 7vh; }
 
 /* ---------------------------------------------------------------- group / album menus */
 #menu { display: none; position: fixed; z-index: 40; grid-auto-flow: column; gap: 2px 4px;
@@ -100,7 +106,7 @@ button, select, input { font: inherit; }
 .textpanel a { color: #036; }
 
 /* ---------------------------------------------------------------- mobile */
-body.mobile { flex-direction: column; --fs: 2.4vh; --lh: 4vh; }
+body.mobile { flex-direction: column; --fs: 2.16vh; --lh: 4vh; }
 body.mobile #lft { flex: 0 0 auto; width: 100%; height: auto; flex-direction: row; flex-wrap: wrap;
                    padding: .5vh 1vw; }
 body.mobile #header, body.mobile #navg, body.mobile .donly,

@@ -37,6 +37,7 @@
 <div id="photodiv">
   <img id="imgdisplay" alt="">
   <video id="viddisplay" controls playsinline preload="metadata"></video>
+  <a id="dlbtn" class="off" title="Download the original file (Alt+D)" download>&#10515;</a>
   <div id="displaytags"><span id="tagspan"></span> <span id="loadtime"></span></div>
   <div id="cntrl">
     <button class="cb" id="c-first" title="First photo of this album">&#8676;</button>
@@ -66,6 +67,7 @@
   <button data-act="diary">This Album's Diary</button>
   <button data-act="diaries">All Diaries</button>
   <button data-act="share">Share Link</button>
+  <button data-act="download" id="dlmore">Download Original</button>
   <div class="donly widen"><button data-act="narrow" title="Narrower panel">&#8592;</button><button data-act="widen" title="Wider panel">&#8594;</button></div>
   <button data-act="close">Close</button>
 </div>
@@ -93,9 +95,10 @@
     <li><b>w:</b><i>term</i> counts the photos that match.</li>
     <li>Searching for an album and year, e.g. <i>jun 2018</i>, goes there.</li>
     <li>Any button, arrow or Escape stops a slideshow. Slide speed is in More.</li>
-    <li>Share Link (in More) copies a link to the current photo.</li>
+    <li>Share Link (in More) copies a link to the current photo. The &#10515; button on the photo (or Download Original in More, or Alt+D) saves the original file, at full quality; it is hidden when the photo shown is already the original.</li>
+    <li>The bar along the photo starts with the file's name; a search finds file names too.</li>
     <li>Links: <i>?id=</i><i>asset</i> opens a photo; <i>?year=2018&amp;month=apr&amp;search=joshua</i> opens an album and then searches.</li>
-    <li>Keys: Alt+R random, Alt+S sequential, Alt+T tags, Alt+H history, Alt+I help, Alt+F find, Alt+E search box, Alt+U top of list, Alt+V voice.</li>
+    <li>Keys: Alt+R random, Alt+S sequential, Alt+T tags, Alt+H history, Alt+I help, Alt+F find, Alt+E search box, Alt+U top of list, Alt+V voice, Alt+D download.</li>
   </ul>
   <p id="builtline"></p>
 </div>

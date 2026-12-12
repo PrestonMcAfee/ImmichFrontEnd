@@ -55,6 +55,20 @@ server {
         include /etc/nginx/conf.d/immich_proxy.inc;
     }
 
+    # original files: for the Download button, and for small photos and GIFs shown as they are.
+    # Not stored in nginx's cache (originals can be large); browsers may keep them a week.
+    location ~ "^/orig/(?<aid>[0-9a-f-]{36})$" {
+        if ($asset_ok = 0) { return 404; }
+        proxy_pass ${IMMICH_URL}/api/assets/$aid/original;
+        proxy_set_header x-api-key "${IMMICH_API_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_hide_header Set-Cookie;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        add_header Cache-Control "public, max-age=604800";
+    }
+
     # videos: streamed (range requests passed through), not cached
     location ~ "^/video/(?<aid>[0-9a-f-]{36})$" {
         if ($asset_ok = 0) { return 404; }

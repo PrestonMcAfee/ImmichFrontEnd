@@ -4,7 +4,9 @@
 //   data/index.json            menu (months[] in menu order: newest first) and the version folder
 //   data/<v>/m<i>.json         album i: {desc, items: [[assetId, type, text, tags, date], ...]}
 //                              type: p photo, v video, s section heading: ["", "s", heading,
-//                              diary, "", position of the section's cover photo in items]
+//                              diary, "", position of the section's cover photo in items].
+//                              Photos and videos also have [5] file name, [6] 1 if the original
+//                              file is shown (small photos, GIFs) instead of Immich's preview.
 //   data/<v>/s<k>.json         search shard for group k (read by worker.js)
 //   data/<v>/diaries.json      [[title, text], ...]
 // Every item has a position g in one sequence that runs forward in time: album i covers
@@ -135,12 +137,17 @@ async function show(g) {
     vid.poster = "img/" + it[0]; vid.src = "video/" + it[0];
     vid.play().catch(() => {});
   } else {
-    const ok = await preload("img/" + it[0], 10000);
+    const src = (it[6] ? "orig/" : "img/") + it[0];
+    const ok = await preload(src, 10000);
     if (S.want !== null && S.want !== g) return;          // something newer was asked for
     if (!ok) { $("picname").textContent = "Could not load this photo within 10 seconds."; $("loadtime").textContent = "> 10 sec"; lit(false); }
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
-    img.src = "img/" + it[0];
+    img.src = src;
   }
+  // Download: the original file, unless the photo shown is the original already
+  const dl = $("dlbtn"), showDl = it[1] === "v" || !it[6];
+  dl.classList.toggle("off", !showDl); $("dlmore").style.display = showDl ? "" : "none";
+  dl.href = "orig/" + it[0]; dl.setAttribute("download", it[5] || it[0]);
   const secs = ((performance.now() - t0) / 1000).toFixed(2);
   S.cur = g; S.curItem = it;
   const albumChanged = mi !== S.curMi;
@@ -167,7 +174,7 @@ function preload(src, ms) {
   });
 }
 async function prefetch(g) {
-  try { const n = await media(g + 1, 1, true); const [, it] = await itemAt(n); if (it[1] === "p") new Image().src = "img/" + it[0]; } catch (e) {}
+  try { const n = await media(g + 1, 1, true); const [, it] = await itemAt(n); if (it[1] === "p") new Image().src = (it[6] ? "orig/" : "img/") + it[0]; } catch (e) {}
 }
 
 function showText(it, secs) {
@@ -177,7 +184,7 @@ function showText(it, secs) {
   const tags = it[3] ? "Tags: " + it[3].split(";").join("; ") : "";
   const when = it[4] ? it[4] : "";
   const where = m.y === m.label || !/^\d{4}$/.test(m.y) ? m.y + " / " + m.label : m.label + " " + m.y;
-  $("tagspan").textContent = [where, when, tags].filter(Boolean).join(" · ");
+  $("tagspan").textContent = [it[5], where, when, tags].filter(Boolean).join(" · ");
   $("loadtime").textContent = secs + " sec";
 }
 
@@ -464,6 +471,7 @@ const ACTIONS = {
   diary: () => showDiary(),
   diaries: () => showDiaries(),
   share: () => { share(); toggle("more", false); },
+  download: () => { toggle("more", false); if (!$("dlbtn").classList.contains("off")) $("dlbtn").click(); },
   narrow: () => { if (S.lw > 10) { S.lw--; setLeft(); } },
   widen: () => { if (S.lw < 40) { S.lw++; setLeft(); } },
   close: () => toggle("more", false),
@@ -501,7 +509,7 @@ document.addEventListener("keydown", e => {
   if (e.altKey) {
     const k = e.key.toLowerCase();
     const f = { r: ACTIONS.random, s: ACTIONS.sequential, t: toggleTags, h: ACTIONS.history, i: () => toggle("help"),
-                f: find, e: () => $("searchbox").focus(), u: gototop, v: toggleSounds }[k];
+                f: find, e: () => $("searchbox").focus(), u: gototop, v: toggleSounds, d: ACTIONS.download }[k];
     if (f) { e.preventDefault(); f(); }
     return;
   }

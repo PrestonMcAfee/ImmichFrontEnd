@@ -50,6 +50,9 @@ UNFILED_GROUP = env("UNFILED_GROUP", "Albums")
 GROUP_ORDER = [g.strip() for g in env("GROUP_ORDER").split(",") if g.strip()]
 RANDOM_EXCLUDE = {g.strip().lower() for g in env("RANDOM_EXCLUDE").split(",") if g.strip()}
 INTERVAL = float(env("INTERVAL_MINUTES", "60") or 60)
+PREVIEW_SIZE = int(env("PREVIEW_SIZE", "1440") or 1440)   # Immich's preview size (long side)
+WEB_TYPES = {"jpg", "jpeg", "png", "gif", "webp"}
+MAX_HEADING = 60                                          # longer first paragraphs are captions
 KEEP_VERSIONS = 3
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -227,6 +230,24 @@ def names_phrase(names):
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def show_original(asset):
+    """1 if the site should show the original file rather than Immich's preview: a GIF (so
+    animations play) or a photo a browser can show that is no bigger than the preview."""
+    if asset.get("type") != "IMAGE":
+        return 0
+    name = (asset.get("originalFileName") or "").lower()
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    mime = (asset.get("originalMimeType") or "").lower()
+    if ext not in WEB_TYPES and mime.split("/")[-1] not in WEB_TYPES:
+        return 0
+    if ext == "gif" or mime == "image/gif":
+        return 1
+    ex = asset.get("exifInfo") or {}
+    w = asset.get("width") or ex.get("exifImageWidth")
+    h = asset.get("height") or ex.get("exifImageHeight")
+    return 1 if w and h and max(w, h) <= PREVIEW_SIZE else 0
+
+
 def keep(asset):
     if asset.get("isTrashed") or asset.get("isArchived"):
         return False
@@ -361,8 +382,10 @@ def build(api):
     # each a heading row followed by its photos. A photo that is both in the album and in one of
     # its sections (the album's cover, kept in both in Immich) is shown once, in the section.
     # Section heading row: ["", "s", heading, diary, "", start] -- heading is the first paragraph
-    # of the sub-album's description (else its name), diary the rest, start the position of the
+    # of the sub-album's description if short (else its name), diary the rest, start the position of the
     # sub-album's cover photo (else its first photo).
+    # Photo/video row: [id, "p" or "v", description, hidden tags, date, file name, 1 if the site
+    # shows the original file instead of Immich's preview].
     month_items, month_meta = [], []
     for g, a in keys:
         node = tree[(g, a)]
@@ -381,7 +404,8 @@ def build(api):
                     continue
                 seen.add(x["id"])
                 d, hidden, t = describe(x, generated)
-                items.append([x["id"], t, d, ";".join(hidden), when(x)[:16]])
+                items.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
+                              x.get("originalFileName") or "", show_original(x)])
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
         add([x for x in node["main"] if x["id"] not in in_sections])
@@ -392,8 +416,13 @@ def build(api):
             if not sec["assets"]:
                 continue
             paras = [p.strip() for p in re.split(r"\n\s*\n", sec["desc"] or "") if p.strip()]
-            heading = paras[0] if paras else name.replace("_", " ")
-            row = ["", "s", heading, "\n\n".join(paras[1:]), "", len(items) + 1]
+            # a long first paragraph (a caption, not a title) stays in the diary; the album's
+            # name is the heading then
+            if paras and len(paras[0]) <= MAX_HEADING:
+                heading, diary = paras[0], paras[1:]
+            else:
+                heading, diary = name.replace("_", " "), paras
+            row = ["", "s", heading, "\n\n".join(diary), "", len(items) + 1]
             items.append(row)
             first = len(items)
             add(sec["assets"])
@@ -431,7 +460,8 @@ def build(api):
                 continue
             for j, it in enumerate(month_items[i]):
                 if it[1] in ("p", "v"):
-                    rows.append((meta["off"] + j, it[0], it[1], (it[2] + "##" + it[3]).lower()))
+                    rows.append((meta["off"] + j, it[0], it[1],
+                                 (it[2] + "##" + it[3] + ";" + it[5]).lower()))
         rows.sort()
         files[f"s{k}.json"] = {"g": [r[0] for r in rows], "id": [r[1] for r in rows],
                                "t": "".join(r[2] for r in rows), "x": [r[3] for r in rows]}
