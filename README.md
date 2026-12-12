@@ -85,6 +85,9 @@ Info/Help in More lists everything. In short:
   section holding the current photo opens by itself.
 * The arrows beside the title: &#8592; &#8594; photo, &#8593; &#8595; album.
 
+* The bar along the photo starts with the file name (search finds file names too). The ⤓ button
+  on the photo, or Download Original in More, saves the original file; it is hidden when the
+  photo shown is the original already. The API key then also needs permission to download.
 * Search box: `ginger` finds the previous photo mentioning Ginger (going back in time, wrapping
   round); `ginger||pup` either; `ellie&&sophie` both. Blank: a random photo.
 * `rndm` or `slideshow`: random slideshow. `rndm:ellie&&sophie`: random slideshow of the
