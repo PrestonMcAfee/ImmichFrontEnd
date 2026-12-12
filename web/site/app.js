@@ -23,7 +23,9 @@ const S = {
   auto: null, autoTimer: null, autoQuery: "",    // slideshow mode: random | seq | seek
   slidetime: 2000, sounds: false, voice: 0, tags: true,
   lw: 18, firstShown: false,
+  oneSection: true,                              // opening a section closes the others
 };
+try { S.oneSection = localStorage.getItem("oneSection") !== "0"; } catch (e) {}
 const SPEEDS = [2000, 3000, 4000, 6000, 10000, 15000, 1000];
 
 // ----------------------------------------------------------------------------- start up
@@ -208,13 +210,13 @@ function openMenu(kind, group) {
     S.months.forEach((m, i) => { if (m.y === group) entries.push([m.label, i === S.curMi, () => { closeMenu(); gotoAlbum(i); }]); });
   }
   menu.textContent = ""; menu.dataset.kind = kind;
-  menu.style.gridTemplateRows = "";
+  menu.style.gridTemplateColumns = "";
   for (const [t, isCur, fn] of entries) menu.appendChild(btn(t, "mi" + (isCur ? " cur" : ""), e => { e.stopPropagation(); fn(); }));
   menu.classList.add("on");
   const r = anchor.getBoundingClientRect(), top = r.bottom + 2;
   const ih = menu.firstChild.offsetHeight + 2, avail = window.innerHeight - top - 12;
   const cols = Math.ceil(entries.length / Math.max(1, Math.floor(avail / ih)));
-  menu.style.gridTemplateRows = `repeat(${Math.ceil(entries.length / cols)}, auto)`;
+  menu.style.gridTemplateColumns = `repeat(${cols}, auto)`;   // filled across: 2026 2025 / 2024 2023
   menu.style.top = top + "px"; menu.style.left = r.left + "px";
   const w = menu.offsetWidth;
   if (r.left + w > window.innerWidth - 4) menu.style.left = Math.max(4, window.innerWidth - w - 4) + "px";
@@ -284,6 +286,7 @@ function toggleSection(j, byUser) {
     for (let k = j + 1; k < items.length && items[k][1] !== "s"; k++) frag.appendChild(itemButton(m, items[k], k));
     d.appendChild(frag); d.dataset.filled = "1";
   }
+  if (S.oneSection) document.querySelectorAll("#navg details.sec[open]").forEach(o => { if (o !== d) o.open = false; });
   d.open = true;
   if (byUser) { autooff(); go(S.months[NAV.mi].off + NAV.album.items[j][5]); }
 }
@@ -457,6 +460,8 @@ function speed() {
   const i = (SPEEDS.indexOf(S.slidetime) + 1) % SPEEDS.length; S.slidetime = SPEEDS[i];
   $("speedbtn").textContent = `Slide Speed: ${S.slidetime / 1000} sec`;
 }
+function setOneSecLabel() { $("onesecbtn").textContent = "One Section Open: " + (S.oneSection ? "On" : "Off"); }
+setOneSecLabel();
 function setLeft() { document.documentElement.style.setProperty("--lw", S.lw + "%"); fitTitle(); }
 
 const ACTIONS = {
@@ -468,6 +473,11 @@ const ACTIONS = {
   top: () => { gototop(); toggle("more", false); },
   bottom: () => { gotobot(); toggle("more", false); },
   speed,
+  onesec: () => {
+    S.oneSection = !S.oneSection;
+    try { localStorage.setItem("oneSection", S.oneSection ? "1" : "0"); } catch (e) {}
+    setOneSecLabel();
+  },
   diary: () => showDiary(),
   diaries: () => showDiaries(),
   share: () => { share(); toggle("more", false); },

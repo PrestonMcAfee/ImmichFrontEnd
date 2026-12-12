@@ -26,7 +26,7 @@ button, select, input { font: inherit; }
 .arrow:hover { color: #ff0 !important; }
 #row1, #row2 { display: flex; gap: .3vw; min-width: 0; font-size: .92em; }
 .sel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#yearbtn { flex: 0 1 auto; }
+#yearbtn { flex: 0 1 36%; }
 #monthbtn { flex: 1 1 auto; }
 #morebtn { flex: 0 0 auto; }
 #searchbox { flex: 1; min-width: 0; height: var(--lh); background: #000; color: #fff;
@@ -40,7 +40,7 @@ button, select, input { font: inherit; }
 #navg .bb.cur { background: #fff; color: #c00; }
 #navg .bb.vid::before { content: "\25B6\00a0"; color: #0ff; }
 #navg details.sec { margin: 0; }
-#navg details.sec > summary { font-size: .92em; list-style: none; cursor: pointer; color: #0ff; font-weight: bold;
+#navg details.sec > summary { font-size: .92em; list-style: none; cursor: pointer; color: #0ff;
                               padding: .15vh .2vw; border-radius: 3px; }
 #navg details.sec > summary::-webkit-details-marker { display: none; }
 #navg details.sec > summary::before { content: "\25CF\00a0"; }
@@ -72,7 +72,7 @@ button, select, input { font: inherit; }
 #photodiv.video #dlbtn { top: auto; bottom: 7vh; }
 
 /* ---------------------------------------------------------------- group / album menus */
-#menu { display: none; position: fixed; z-index: 40; grid-auto-flow: column; gap: 2px 4px;
+#menu { display: none; position: fixed; z-index: 40; grid-auto-flow: row; gap: 2px 4px;
         padding: 4px; background: #111; border: 1px solid #888; border-radius: 4px;
         box-shadow: 0 4px 20px rgba(0,0,0,.6); }
 #menu.on { display: grid; }

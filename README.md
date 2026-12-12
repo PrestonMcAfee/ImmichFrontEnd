@@ -82,7 +82,8 @@ Info/Help in More lists everything. In short:
 
 * Choose a group (2026, Older, ...): its albums pop up to choose from, in as many columns as fit.
 * Sections (&#9679;) start closed; clicking one opens it (&#9675;) and shows its cover photo. The
-  section holding the current photo opens by itself.
+  section holding the current photo opens by itself. With One Section Open (in More, on by
+  default, remembered by the browser) opening a section closes the others.
 * The arrows beside the title: &#8592; &#8594; photo, &#8593; &#8595; album.
 
 * The bar along the photo starts with the file name (search finds file names too). The ⤓ button
