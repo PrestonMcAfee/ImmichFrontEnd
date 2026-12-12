@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 import time
 import urllib.error
@@ -501,6 +502,8 @@ def run_once():
 
 
 def main():
+    # stop at once when Docker asks (as PID 1, Python would otherwise ignore it for 10 s)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     if "--once" in sys.argv:
         sys.exit(0 if run_once() else 1)
     while True:
