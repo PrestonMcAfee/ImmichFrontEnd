@@ -2,12 +2,14 @@
 
 A fast, read-only website for browsing one Immich user's albums: a menu of groups and albums, a
 photo viewer, search with `&&` and `||`, slideshows (random, sequential, or over a search),
-a 12-photo history, voice, album diaries and deep links. It is based on
-[mcafeefamily.net](https://mcafeefamily.net). No PHP and no database: a small Python builder
-turns your albums into static files, and nginx serves them and fetches pictures from Immich.
+a 12-photo history, voice, album diaries and deep links. It is based on a personal website 
+the author developed over twenty years with vanilla python, javascript and CSS. No PHP and no 
+database: a small Python builder turns your albums into static files, and nginx serves them and 
+fetches pictures from Immich.
 
-Immich is only read, never changed. Login and access control are left to whatever sits in front
-of the site (a Cloudflare worker or Access, an nginx reverse proxy with auth, a VPN).
+Immich is only read, never changed and API access doesn't require write capability. Login 
+and access control are left to whatever sits in front of the site (a Cloudflare worker 
+or Access, an nginx reverse proxy with auth, a VPN).
 
 ## Quick start
 
