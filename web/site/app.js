@@ -3,7 +3,8 @@
 // Data (written by the builder):
 //   data/index.json            menu (months[] in menu order: newest first) and the version folder
 //   data/<v>/m<i>.json         album i: {desc, items: [[assetId, type, text, tags, date], ...]}
-//                              type: p photo, v video, s section heading (text = name, tags = its diary)
+//                              type: p photo, v video, s section heading: ["", "s", heading,
+//                              diary, "", position of the section's cover photo in items]
 //   data/<v>/s<k>.json         search shard for group k (read by worker.js)
 //   data/<v>/diaries.json      [[title, text], ...]
 // Every item has a position g in one sequence that runs forward in time: album i covers
@@ -53,7 +54,7 @@ async function start() {
   }
   S.idx = idx; S.months = idx.months; S.base = "data/" + idx.version + "/";
   S.byOff = S.months.map((m, i) => i).sort((a, b) => S.months[a].off - S.months[b].off);
-  document.title = idx.title; $("title").textContent = idx.title;
+  document.title = idx.title; $("title").textContent = idx.title; fitTitle();
   $("stats").textContent = `There are ${idx.photos} photos and ${idx.videos} videos in ${S.months.length} albums.`;
   $("builtline").textContent = "Data built " + new Date(idx.built).toLocaleString() + ".";
 
@@ -63,7 +64,6 @@ async function start() {
   S.months.forEach((m, i) => { if (idx.random_exclude.includes(idx.groups.indexOf(m.y))) excluded.push([m.off, m.off + m.n]); });
   const searchReady = ask({ op: "init", base: S.base, shards: idx.groups.map((g, k) => "s" + k + ".json"), excluded });
 
-  fillYears();
   S.lw = Math.round(Math.max(18, 30 * window.innerHeight / window.innerWidth));
   setLeft();
 
@@ -182,57 +182,110 @@ function showText(it, secs) {
 }
 
 // ----------------------------------------------------------------------------- menus
-function fillYears() {
-  const ys = $("yearsel"); ys.textContent = "";
-  for (const g of S.idx.groups) { const o = document.createElement("option"); o.value = o.textContent = g; ys.appendChild(o); }
-}
-function fillMonths(group) {
-  const ms = $("monthsel"); ms.textContent = "";
-  S.months.forEach((m, i) => { if (m.y === group) { const o = document.createElement("option"); o.value = i; o.textContent = m.label; ms.appendChild(o); } });
-}
+// The group and album menus are pop-up grids with as many columns as it takes to fit without
+// scrolling. Choosing a group opens its album menu; choosing an album goes there.
 function syncMenus(mi) {
   const m = S.months[mi];
-  if ($("yearsel").value !== m.y || $("monthsel").options.length === 0) { $("yearsel").value = m.y; fillMonths(m.y); }
-  $("monthsel").value = String(mi);
+  const short = document.body.classList.contains("mobile") && /^\d{4}$/.test(m.y);
+  $("yearbtn").textContent = m.y; $("monthbtn").textContent = short ? m.m : m.label;
 }
+function openMenu(kind, group) {
+  const menu = $("menu"), anchor = $(kind === "year" ? "yearbtn" : "monthbtn");
+  const cur = S.months[S.curMi] || S.months[0];
+  const entries = [];
+  if (kind === "year") {
+    for (const g of S.idx.groups)
+      entries.push([g, g === cur.y, () => { $("yearbtn").textContent = g; openMenu("month", g); }]);
+  } else {
+    group = group || cur.y;
+    S.months.forEach((m, i) => { if (m.y === group) entries.push([m.label, i === S.curMi, () => { closeMenu(); gotoAlbum(i); }]); });
+  }
+  menu.textContent = ""; menu.dataset.kind = kind;
+  menu.style.gridTemplateRows = "";
+  for (const [t, isCur, fn] of entries) menu.appendChild(btn(t, "mi" + (isCur ? " cur" : ""), e => { e.stopPropagation(); fn(); }));
+  menu.classList.add("on");
+  const r = anchor.getBoundingClientRect(), top = r.bottom + 2;
+  const ih = menu.firstChild.offsetHeight + 2, avail = window.innerHeight - top - 12;
+  const cols = Math.ceil(entries.length / Math.max(1, Math.floor(avail / ih)));
+  menu.style.gridTemplateRows = `repeat(${Math.ceil(entries.length / cols)}, auto)`;
+  menu.style.top = top + "px"; menu.style.left = r.left + "px";
+  const w = menu.offsetWidth;
+  if (r.left + w > window.innerWidth - 4) menu.style.left = Math.max(4, window.innerWidth - w - 4) + "px";
+}
+function menuOpen() { return $("menu").classList.contains("on"); }
+function closeMenu() { $("menu").classList.remove("on"); if (S.curMi >= 0) syncMenus(S.curMi); }
+$("yearbtn").onclick = e => { e.stopPropagation(); menuOpen() && $("menu").dataset.kind === "year" ? closeMenu() : openMenu("year"); };
+$("monthbtn").onclick = e => { e.stopPropagation(); menuOpen() && $("menu").dataset.kind === "month" ? closeMenu() : openMenu("month"); };
+document.addEventListener("click", e => { if (menuOpen() && !e.target.closest("#menu")) closeMenu(); });
 function gotoAlbum(mi) { autooff(); const m = S.months[mi]; go(m.off + m.start); }
 function earlierAlbum() { const i = S.byOff.indexOf(S.curMi); if (i > 0) gotoAlbum(S.byOff[i - 1]); }
 function laterAlbum() { const i = S.byOff.indexOf(S.curMi); if (i < S.byOff.length - 1) gotoAlbum(S.byOff[i + 1]); }
-$("yearsel").addEventListener("change", e => { fillMonths(e.target.value); gotoAlbum(Number($("monthsel").value)); });
-$("monthsel").addEventListener("change", e => gotoAlbum(Number(e.target.value)));
 
-// navigation list (desktop): rebuilt only when the album changes
+// the title fills its two-line space: largest font at which it fits
+function fitTitle() {
+  const t = $("title"), h = t.clientHeight;
+  if (!h) return;
+  let size = Math.floor(h / 2.3);
+  t.style.fontSize = size + "px";
+  while (size > 8 && (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1)) t.style.fontSize = --size + "px";
+}
+window.addEventListener("resize", () => { closeMenu(); fitTitle(); });   // closeMenu also resyncs labels
+
+// navigation list (desktop): rebuilt only when the album changes. Sections are closed until
+// opened; a section's buttons are made the first time it opens.
+const NAV = { mi: -1, album: null, secOf: [] };       // secOf[j]: heading row of item j's section
 function buildNav(mi, album) {
   const nav = $("navg"), m = S.months[mi]; nav.textContent = "";
+  NAV.mi = mi; NAV.album = album; NAV.secOf = [];
   const frag = document.createDocumentFragment();
   const top = document.createElement("div"); top.id = "navtop"; frag.appendChild(top);
   if (album.desc) frag.appendChild(btn("Diary", "bb dia", () => showDiary()));
-  const secsel = $("secsel"); secsel.textContent = "";
-  const opt = (t, v) => { const o = document.createElement("option"); o.textContent = t; o.value = v; secsel.appendChild(o); };
-  opt("Jump to a section…", ""); opt("Top", "navtop");
-  let nsec = 0;
+  let sec = -1;
   album.items.forEach((it, j) => {
-    const g = m.off + j;
     if (it[1] === "s") {
-      const d = document.createElement("div"); d.className = "sec"; d.id = "sec" + j; d.textContent = it[2];
-      frag.appendChild(d); opt(it[2], "sec" + j); nsec++;
+      sec = j;
+      let n = 0;
+      for (let k = j + 1; k < album.items.length && album.items[k][1] !== "s"; k++) n++;
+      const d = document.createElement("details"); d.className = "sec"; d.id = "sec" + j;
+      const sum = document.createElement("summary"); sum.textContent = it[2] + " ";
+      const c = document.createElement("span"); c.className = "n"; c.textContent = `(${n})`; sum.appendChild(c);
+      sum.title = it[3] ? it[3].slice(0, 300) : "";
+      sum.addEventListener("click", e => { e.preventDefault(); toggleSection(j, true); });
+      d.appendChild(sum); frag.appendChild(d);
       return;
     }
-    const b = btn(it[2], "bb" + (it[1] === "v" ? " vid" : ""), () => { autooff(); go(g); });
-    b.id = "e" + g; b.title = it[4] || "";
-    frag.appendChild(b);
+    NAV.secOf[j] = sec;
+    if (sec < 0) frag.appendChild(itemButton(m, it, j));
   });
   const foot = document.createElement("div"); foot.className = "foot"; foot.id = "navbot";
   foot.textContent = `${album.items.filter(i => i[1] !== "s").length} items`;
-  frag.appendChild(foot); opt("Bottom", "navbot");
+  frag.appendChild(foot);
   nav.appendChild(frag);
-  $("jump").classList.toggle("on", nsec > 0);
 }
-$("secsel").addEventListener("change", e => { const id = e.target.value; if (id) $(id).scrollIntoView({ block: "start", behavior: "smooth" }); e.target.value = ""; });
+function itemButton(m, it, j) {
+  const g = m.off + j;
+  const b = btn(it[2], "bb" + (it[1] === "v" ? " vid" : ""), () => { autooff(); go(g); });
+  b.id = "e" + g; b.title = it[4] || "";
+  return b;
+}
+// open or close section j (its heading row); a click that opens it also shows its cover photo
+function toggleSection(j, byUser) {
+  const d = $("sec" + j); if (!d) return;
+  if (d.open) { if (byUser) d.open = false; return; }
+  if (!d.dataset.filled) {
+    const m = S.months[NAV.mi], items = NAV.album.items, frag = document.createDocumentFragment();
+    for (let k = j + 1; k < items.length && items[k][1] !== "s"; k++) frag.appendChild(itemButton(m, items[k], k));
+    d.appendChild(frag); d.dataset.filled = "1";
+  }
+  d.open = true;
+  if (byUser) { autooff(); go(S.months[NAV.mi].off + NAV.album.items[j][5]); }
+}
 function btn(text, cls, fn) { const b = document.createElement("button"); b.className = cls; b.textContent = text; b.onclick = fn; return b; }
 let lastHi = null;
 function highlight(g) {
   if (lastHi) lastHi.classList.remove("cur");
+  const sec = NAV.secOf[g - S.months[NAV.mi].off];
+  if (sec >= 0) toggleSection(sec, false);          // the current photo's section opens by itself
   const b = $("e" + g); lastHi = b;
   if (b) { b.classList.add("cur"); if (document.body.classList.contains("desktop")) b.scrollIntoView({ block: "nearest" }); }
 }
@@ -355,7 +408,7 @@ function pushHist(g, id) {
   const grid = $("histgrid"); grid.textContent = "";
   for (const [hg, hid] of S.hist) {
     const im = document.createElement("img"); im.src = "thumb/" + hid; im.loading = "lazy";
-    im.onclick = () => { autooff(); go(hg); };
+    im.onclick = () => { autooff(); toggle("hist", false); go(hg); };
     grid.appendChild(im);
   }
 }
@@ -397,7 +450,7 @@ function speed() {
   const i = (SPEEDS.indexOf(S.slidetime) + 1) % SPEEDS.length; S.slidetime = SPEEDS[i];
   $("speedbtn").textContent = `Slide Speed: ${S.slidetime / 1000} sec`;
 }
-function setLeft() { document.documentElement.style.setProperty("--lw", S.lw + "%"); }
+function setLeft() { document.documentElement.style.setProperty("--lw", S.lw + "%"); fitTitle(); }
 
 const ACTIONS = {
   help: () => toggle("help", true),
@@ -454,6 +507,7 @@ document.addEventListener("keydown", e => {
   }
   if (typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;   // move the cursor instead
   if (e.target.tagName === "SELECT") return;
+  if (menuOpen()) { if (e.key === "Escape") closeMenu(); return; }
   switch (e.key) {
     case "ArrowRight": e.preventDefault(); nextPic(); break;
     case "ArrowLeft": e.preventDefault(); prevPic(); break;

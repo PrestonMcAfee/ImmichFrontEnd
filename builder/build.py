@@ -160,6 +160,11 @@ def parse_album(name):
     return group, alb, section
 
 
+def natural(s):
+    """Sort key that puts 'p-2' before 'p-10'."""
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
 def is_year(g):
     return re.fullmatch(r"\d{4}", g) is not None
 
@@ -335,9 +340,10 @@ def build(api):
         assets = [x for x in assets if keep(x) and x["id"] not in halves]
         desc = (al.get("description") or "").strip()
         if s:
-            sec = node["sections"].setdefault(s, {"desc": "", "assets": []})
+            sec = node["sections"].setdefault(s, {"desc": "", "assets": [], "cover": None})
             sec["assets"] += assets
             sec["desc"] = desc or sec["desc"]
+            sec["cover"] = al.get("albumThumbnailAssetId") or sec["cover"]
         else:
             node["main"] += assets
             node["desc"] = desc or node["desc"]
@@ -350,29 +356,50 @@ def build(api):
         if g not in groups:
             groups.append(g)
 
-    # Each album's item list, chronological; sections after the album's own photos.
+    # Each album's item list: its own photos and videos by date, then its sections (sub-albums),
+    # each a heading row followed by its photos. A photo that is both in the album and in one of
+    # its sections (the album's cover, kept in both in Immich) is shown once, in the section.
+    # Section heading row: ["", "s", heading, diary, "", start] -- heading is the first paragraph
+    # of the sub-album's description (else its name), diary the rest, start the position of the
+    # sub-album's cover photo (else its first photo).
     month_items, month_meta = [], []
     for g, a in keys:
         node = tree[(g, a)]
         items, seen = [], set()
 
+        def order(assets):
+            names = [x.get("originalFileName") or "" for x in assets]
+            if names and all(re.search(r"-p-\d+\.\w+$", n) for n in names):
+                # pages of a PDF: page order, whatever their dates
+                return sorted(assets, key=lambda x: natural(x.get("originalFileName") or ""))
+            return sorted(assets, key=lambda x: (when(x) or "9999", natural(x.get("originalFileName") or "")))
+
         def add(assets):
-            for x in sorted(assets, key=lambda x: (when(x) or "9999", x.get("originalFileName") or "")):
+            for x in order(assets):
                 if x["id"] in seen:
                     continue
                 seen.add(x["id"])
                 d, hidden, t = describe(x, generated)
                 items.append([x["id"], t, d, ";".join(hidden), when(x)[:16]])
 
-        add(node["main"])
+        in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
+        add([x for x in node["main"] if x["id"] not in in_sections])
         secs = sorted(node["sections"].items(),
                       key=lambda kv: (min((when(x) for x in kv[1]["assets"] if when(x)), default="9999"),
-                                      kv[0].lower()))
+                                      natural(kv[0])))
         for name, sec in secs:
             if not sec["assets"]:
                 continue
-            items.append(["", "s", name.replace("_", " "), sec["desc"], ""])
+            paras = [p.strip() for p in re.split(r"\n\s*\n", sec["desc"] or "") if p.strip()]
+            heading = paras[0] if paras else name.replace("_", " ")
+            row = ["", "s", heading, "\n\n".join(paras[1:]), "", len(items) + 1]
+            items.append(row)
+            first = len(items)
             add(sec["assets"])
+            if len(items) == first:                   # all of them shown earlier: no heading
+                items.pop()
+                continue
+            row[5] = next((i for i in range(first, len(items)) if items[i][0] == sec["cover"]), first)
         start = next((i for i, it in enumerate(items) if it[0] == node["cover"]), None)
         if start is None:
             start = next((i for i, it in enumerate(items) if it[1] == "p"),

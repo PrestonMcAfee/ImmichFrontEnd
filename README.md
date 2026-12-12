@@ -46,7 +46,11 @@ Album names are split on `/` into up to three levels: **group / album / section*
 * Groups: years newest first, then the groups listed in `GROUP_ORDER`, then the rest A to Z.
 * Albums in a year: months newest first, then other albums A to Z. Other groups: A to Z.
 * Inside an album: its own photos and videos by date taken, then each section (sub-album) as a
-  heading followed by its photos, sections ordered by their earliest photo.
+  heading followed by its photos, sections ordered by their earliest photo. A section's heading
+  is the first paragraph of the sub-album's description (else its name); the rest of the
+  description is shown with the album's diary. PDF pages (`name-p-1.jpg`, `name-p-2.jpg`, ...)
+  are in page order. A photo that is both in an album and in one of its sections (e.g. the
+  album's cover, kept in both in Immich) is shown once, in the section.
 * **Next always moves forward in time**, including from the end of one album into the next, so
   there is no jump backwards at a month boundary. The menus still list the newest first, and the
   site opens on the newest album's cover photo.
@@ -76,12 +80,17 @@ Wider than tall gives the desktop layout (menu panel on the left); taller than w
 phone layout (menus on top, controls over the photo; tap the photo to hide them, swipe to move).
 Info/Help in More lists everything. In short:
 
+* Choose a group (2026, Older, ...): its albums pop up to choose from, in as many columns as fit.
+* Sections (&#9679;) start closed; clicking one opens it (&#9675;) and shows its cover photo. The
+  section holding the current photo opens by itself.
+* The arrows beside the title: &#8592; &#8594; photo, &#8593; &#8595; album.
+
 * Search box: `ginger` finds the previous photo mentioning Ginger (going back in time, wrapping
   round); `ginger||pup` either; `ellie&&sophie` both. Blank: a random photo.
 * `rndm` or `slideshow`: random slideshow. `rndm:ellie&&sophie`: random slideshow of the
   matches, each equally likely. `sequential`: play forward from here. `seq:tanzania`: play the
   matches forward. `w:ginger`: count matches. `jun 2018`: go to that album.
-* Keys: Left/Right photo, Up/Down earlier/later album, Esc stops a slideshow; Alt+R, S, T, H, I,
+* Keys: Left/Right photo, Up/Down earlier/later album, Esc stops a slideshow or closes a menu; Alt+R, S, T, H, I,
   F, E, U, V as listed in Help.
 * Links: `?id=<asset id>` opens a photo (Share Link in More copies one);
   `?year=2018&month=apr&search=joshua` opens an album and searches.

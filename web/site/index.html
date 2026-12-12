@@ -11,15 +11,19 @@
 
 <div id="lft">
   <div id="header">
-    <button id="prevpic" class="btn arrow" title="Previous photo (Left arrow)">&#8592;</button>
+    <div class="arrows">
+      <button id="mup" class="arrow" title="Earlier album (Up arrow)">&#8593;</button>
+      <button id="prevpic" class="arrow" title="Previous photo (Left arrow)">&#8592;</button>
+    </div>
     <div id="title" title="Go to the newest album">Photo Albums</div>
-    <button id="nextpic" class="btn arrow" title="Next photo (Right arrow)">&#8594;</button>
+    <div class="arrows">
+      <button id="mdn" class="arrow" title="Later album (Down arrow)">&#8595;</button>
+      <button id="nextpic" class="arrow" title="Next photo (Right arrow)">&#8594;</button>
+    </div>
   </div>
   <div id="row1">
-    <select id="yearsel" class="btn" title="Group"></select>
-    <select id="monthsel" class="btn" title="Album"></select>
-    <button id="mup" class="btn" title="Earlier album (Up arrow)">&#8593;</button>
-    <button id="mdn" class="btn" title="Later album (Down arrow)">&#8595;</button>
+    <button id="yearbtn" class="btn sel" title="Choose a group, then an album"></button>
+    <button id="monthbtn" class="btn sel" title="Choose an album"></button>
     <button id="morebtn" class="btn" title="More (Alt+I for help)">More</button>
   </div>
   <div id="row2">
@@ -27,7 +31,6 @@
     <button id="findbtn" class="btn" title="Find (Enter); a blank search gives a random photo">Find</button>
   </div>
   <div id="picname">Loading&hellip;</div>
-  <div id="jump"><select id="secsel" class="btn" title="Jump to a section"></select></div>
   <div id="navg"></div>
 </div>
 
@@ -44,6 +47,8 @@
     <button class="cb" id="c-info" title="More">&#9432;</button>
   </div>
 </div>
+
+<div id="menu"></div>
 
 <div id="more" class="panel menu">
   <button data-act="help">Info / Help</button>
@@ -76,8 +81,9 @@
   <h3>How to use this site</h3>
   <p><b>Click anywhere on this text to close it.</b> <span id="stats"></span></p>
   <ul>
-    <li>Choose a group, then an album. The album opens at its cover photo. The arrows beside the album menu move one album earlier (&#8593;) or later (&#8595;).</li>
-    <li>&#8592; and &#8594; beside the title (or the Left and Right keys, or swiping on a phone) move one photo earlier or later. Going past the last photo of an album continues with the next album, so photos always run forward in time.</li>
+    <li>Choose a group (a year, Older, Other, ...); its albums then appear to choose from. The album opens at its cover photo.</li>
+    <li>Sections of an album (&#9679;) start closed. Click a section to open it (&#9675;) and see its cover photo; click again to close it. The section holding the current photo opens by itself.</li>
+    <li>Beside the title, &#8592; and &#8594; (or the Left and Right keys, or swiping on a phone) move one photo earlier or later; &#8593; and &#8595; (or the Up and Down keys) move one album earlier or later. Going past the last photo of an album continues with the next album, so photos always run forward in time.</li>
     <li>Click the title to go to the newest album.</li>
     <li>Type in the search box and press Enter or Find. Find goes back in time from the current photo to the previous match, and wraps around. Capitals are ignored. Search covers the description and hidden tags: people, Immich tags, place, month and year.</li>
     <li><b>a||b</b> finds photos with a or b; <b>a&amp;&amp;b</b> finds photos with both (e.g. <i>ellie&amp;&amp;sophie</i>). Spaces count.</li>
