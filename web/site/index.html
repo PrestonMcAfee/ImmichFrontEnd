@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="initial-scale=1.0, width=device-width, user-scalable=yes">
+<title>Photo Albums</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="desktop">
+
+<div id="lft">
+  <div id="header">
+    <button id="prevpic" class="btn arrow" title="Previous photo (Left arrow)">&#8592;</button>
+    <div id="title" title="Go to the newest album">Photo Albums</div>
+    <button id="nextpic" class="btn arrow" title="Next photo (Right arrow)">&#8594;</button>
+  </div>
+  <div id="row1">
+    <select id="yearsel" class="btn" title="Group"></select>
+    <select id="monthsel" class="btn" title="Album"></select>
+    <button id="mup" class="btn" title="Earlier album (Up arrow)">&#8593;</button>
+    <button id="mdn" class="btn" title="Later album (Down arrow)">&#8595;</button>
+    <button id="morebtn" class="btn" title="More (Alt+I for help)">More</button>
+  </div>
+  <div id="row2">
+    <input type="text" id="searchbox" autocomplete="off" spellcheck="false" placeholder="Search">
+    <button id="findbtn" class="btn" title="Find (Enter); a blank search gives a random photo">Find</button>
+  </div>
+  <div id="picname">Loading&hellip;</div>
+  <div id="jump"><select id="secsel" class="btn" title="Jump to a section"></select></div>
+  <div id="navg"></div>
+</div>
+
+<div id="photodiv">
+  <img id="imgdisplay" alt="">
+  <video id="viddisplay" controls playsinline preload="metadata"></video>
+  <div id="displaytags"><span id="tagspan"></span> <span id="loadtime"></span></div>
+  <div id="cntrl">
+    <button class="cb" id="c-first" title="First photo of this album">&#8676;</button>
+    <button class="cb" id="c-up" title="Earlier album">&#8593;</button>
+    <button class="cb" id="c-prev" title="Previous photo">&#9664;</button>
+    <button class="cb" id="c-next" title="Next photo">&#9654;</button>
+    <button class="cb" id="c-dn" title="Later album">&#8595;</button>
+    <button class="cb" id="c-info" title="More">&#9432;</button>
+  </div>
+</div>
+
+<div id="more" class="panel menu">
+  <button data-act="help">Info / Help</button>
+  <button data-act="history">History</button>
+  <button data-act="tags">Toggle Tags</button>
+  <button data-act="random">Random</button>
+  <button data-act="sequential">Sequential</button>
+  <select id="voiceselect" title="Read descriptions aloud">
+    <option value="off">Voice Off</option>
+    <option value="on">Voice On</option>
+  </select>
+  <button data-act="top" class="donly">Go To Top</button>
+  <button data-act="bottom" class="donly">Go To Bottom</button>
+  <button data-act="speed" id="speedbtn">Slide Speed: 2 sec</button>
+  <button data-act="diary">This Album's Diary</button>
+  <button data-act="diaries">All Diaries</button>
+  <button data-act="share">Share Link</button>
+  <div class="donly widen"><button data-act="narrow" title="Narrower panel">&#8592;</button><button data-act="widen" title="Wider panel">&#8594;</button></div>
+  <button data-act="close">Close</button>
+</div>
+
+<div id="hist" class="panel">
+  <div class="phead">Recent photos. Click one to return to it; click elsewhere to close.</div>
+  <div id="histgrid"></div>
+</div>
+
+<div id="diary" class="panel textpanel" title="Click to close"></div>
+
+<div id="help" class="panel textpanel" title="Click to close">
+  <h3>How to use this site</h3>
+  <p><b>Click anywhere on this text to close it.</b> <span id="stats"></span></p>
+  <ul>
+    <li>Choose a group, then an album. The album opens at its cover photo. The arrows beside the album menu move one album earlier (&#8593;) or later (&#8595;).</li>
+    <li>&#8592; and &#8594; beside the title (or the Left and Right keys, or swiping on a phone) move one photo earlier or later. Going past the last photo of an album continues with the next album, so photos always run forward in time.</li>
+    <li>Click the title to go to the newest album.</li>
+    <li>Type in the search box and press Enter or Find. Find goes back in time from the current photo to the previous match, and wraps around. Capitals are ignored. Search covers the description and hidden tags: people, Immich tags, place, month and year.</li>
+    <li><b>a||b</b> finds photos with a or b; <b>a&amp;&amp;b</b> finds photos with both (e.g. <i>ellie&amp;&amp;sophie</i>). Spaces count.</li>
+    <li>A blank search gives a random photo.</li>
+    <li><b>rndm</b> or <b>slideshow</b> starts a random slideshow of everything; <b>rndm:</b><i>term</i> (or <b>r:</b>) a random slideshow of the matches, e.g. <i>rndm:hawaii||africa</i>. Every match is equally likely.</li>
+    <li><b>sequential</b> plays forward in time from the current photo; <b>seq:</b><i>term</i> (or <b>s:</b>) plays the matches forward in time.</li>
+    <li><b>w:</b><i>term</i> counts the photos that match.</li>
+    <li>Searching for an album and year, e.g. <i>jun 2018</i>, goes there.</li>
+    <li>Any button, arrow or Escape stops a slideshow. Slide speed is in More.</li>
+    <li>Share Link (in More) copies a link to the current photo.</li>
+    <li>Links: <i>?id=</i><i>asset</i> opens a photo; <i>?year=2018&amp;month=apr&amp;search=joshua</i> opens an album and then searches.</li>
+    <li>Keys: Alt+R random, Alt+S sequential, Alt+T tags, Alt+H history, Alt+I help, Alt+F find, Alt+E search box, Alt+U top of list, Alt+V voice.</li>
+  </ul>
+  <p id="builtline"></p>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

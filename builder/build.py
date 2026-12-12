@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""build.py -- turn one Immich user's albums into the static data the front end reads.
+
+Immich is only read, never changed. Everything is configured with environment variables
+(see README.md); the important ones are IMMICH_URL and IMMICH_API_KEY.
+
+Albums become a three-level menu: group / album / section.
+    "2025/Aug"            group 2025, album Aug
+    "2025-08 (Aug)"       the same ("YYYY-MM" is read as year and month)
+    "2025/Aug/Birthday"   section "Birthday" inside 2025/Aug
+    "Travel/Mexico/Guadalajara_2024"
+    "Kenilworth"          a one-level name goes into the group UNFILED_GROUP ("Albums")
+
+Output, under DATA_DIR (default /data):
+    site/index.json             menu, month offsets, which version folder to read
+    site/<version>/m<i>.json    one file per album (menu position i): diary text and items
+    site/<version>/s<k>.json    search shard for group k (all its photos and videos)
+    site/<version>/diaries.json every album description, newest first
+    allowed.map                 asset ids the web server may fetch from Immich
+    build.log                   the report of the most recent run
+Optional input:
+    generated.csv               asset_id,description##tags  (e.g. from an AI tagger).
+                                The description is used only where Immich has none;
+                                the tags are always added to the hidden tags.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+# ----------------------------------------------------------------------------- settings
+def env(name, default=""):
+    return os.environ.get(name, default).strip()
+
+
+IMMICH_URL = env("IMMICH_URL").rstrip("/")
+API_KEY = env("IMMICH_API_KEY")
+DATA_DIR = Path(env("DATA_DIR", "/data"))
+SITE_TITLE = env("SITE_TITLE", "Photo Albums")
+INCLUDE_SHARED = env("INCLUDE_SHARED", "false").lower() in ("1", "true", "yes", "on")
+UNFILED_GROUP = env("UNFILED_GROUP", "Albums")
+GROUP_ORDER = [g.strip() for g in env("GROUP_ORDER").split(",") if g.strip()]
+RANDOM_EXCLUDE = {g.strip().lower() for g in env("RANDOM_EXCLUDE").split(",") if g.strip()}
+INTERVAL = float(env("INTERVAL_MINUTES", "60") or 60)
+KEEP_VERSIONS = 3
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+LONG = ["January", "February", "March", "April", "May", "June", "July", "August",
+        "September", "October", "November", "December"]
+MONTH_ALIAS = {}
+for _i, (_s, _l) in enumerate(zip(MONTHS, LONG)):
+    for _a in (_s, _l, str(_i + 1), f"{_i + 1:02d}"):
+        MONTH_ALIAS[_a.lower()] = _i
+MONTH_ALIAS["sept"] = 8
+
+US_STATES = {
+    "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR", "California": "CA",
+    "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE", "District of Columbia": "DC",
+    "Florida": "FL", "Georgia": "GA", "Hawaii": "HI", "Idaho": "ID", "Illinois": "IL",
+    "Indiana": "IN", "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA",
+    "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI", "Minnesota": "MN",
+    "Mississippi": "MS", "Missouri": "MO", "Montana": "MT", "Nebraska": "NE", "Nevada": "NV",
+    "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY",
+    "North Carolina": "NC", "North Dakota": "ND", "Ohio": "OH", "Oklahoma": "OK", "Oregon": "OR",
+    "Pennsylvania": "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD",
+    "Tennessee": "TN", "Texas": "TX", "Utah": "UT", "Vermont": "VT", "Virginia": "VA",
+    "Washington": "WA", "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
+    "Puerto Rico": "PR"}
+USA = ("United States", "United States of America", "USA")
+JUNK_DESC = [r"^OLYMPUS DIGITAL CAMERA", r"^SONY DSC", r"^DCIM", r"^This video is about",
+             r"Google Chrome$", r"^(untitled|default|image)$"]
+
+
+# ----------------------------------------------------------------------------- log
+class Log:
+    def __init__(self):
+        self.lines = []
+
+    def __call__(self, *a):
+        s = " ".join(str(x) for x in a)
+        print(s, flush=True)
+        self.lines.append(s)
+
+
+log = Log()
+
+
+# ----------------------------------------------------------------------------- Immich
+class Immich:
+    def __init__(self, url, key):
+        self.url, self.key = url, key
+
+    def call(self, method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        h = {"x-api-key": self.key, "Accept": "application/json"}
+        if data is not None:
+            h["Content-Type"] = "application/json"
+        req = urllib.request.Request(self.url + path, data=data, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                raw = r.read()
+                return json.loads(raw) if raw else None
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"{method} {path}: HTTP {e.code}: "
+                               f"{e.read().decode('utf-8', 'replace')[:300]}") from None
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"{method} {path}: cannot reach Immich at {self.url} "
+                               f"({e.reason})") from None
+
+    def me(self):
+        return self.call("GET", "/api/users/me")
+
+    def albums(self, include_shared):
+        out = {a["id"]: a for a in self.call("GET", "/api/albums") or []}
+        if include_shared:
+            for a in self.call("GET", "/api/albums?shared=true") or []:
+                out.setdefault(a["id"], a)
+        return list(out.values())
+
+    def album_assets(self, album):
+        items, page = [], 1
+        while True:
+            res = self.call("POST", "/api/search/metadata",
+                            {"albumIds": [album["id"]], "withExif": True, "withPeople": True,
+                             "page": page, "size": 1000})
+            block = (res or {}).get("assets", {})
+            items.extend(block.get("items", []))
+            if not block.get("nextPage"):
+                break
+            page = int(block["nextPage"])
+        if not items and album.get("assetCount"):
+            # e.g. an album shared by another user: search only covers your own photos
+            full = self.call("GET", f"/api/albums/{album['id']}?withoutAssets=false") or {}
+            items = full.get("assets") or []
+        return items
+
+
+# ----------------------------------------------------------------------------- albums
+def parse_album(name):
+    """Album name -> (group, album, section) or None."""
+    parts = [p.strip() for p in (name or "").split("/") if p.strip()]
+    if not parts:
+        return None
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})(?:\s*\(.*\))?", parts[0])
+    if m and 1 <= int(m[2]) <= 12:
+        parts = [m[1], MONTHS[int(m[2]) - 1]] + parts[1:]
+    if len(parts) == 1:
+        parts = [UNFILED_GROUP, parts[0]]
+    group, alb = parts[0], parts[1]
+    if re.fullmatch(r"\d{4}", group) and alb.lower() in MONTH_ALIAS:
+        alb = MONTHS[MONTH_ALIAS[alb.lower()]]
+    section = " / ".join(parts[2:])
+    return group, alb, section
+
+
+def is_year(g):
+    return re.fullmatch(r"\d{4}", g) is not None
+
+
+def group_key(g):
+    """Years newest first, then GROUP_ORDER, then the rest alphabetically."""
+    if is_year(g):
+        return (0, -int(g), "")
+    if g in GROUP_ORDER:
+        return (1, GROUP_ORDER.index(g), "")
+    return (2, 0, g.lower())
+
+
+def album_key(group, alb):
+    """Within a group: months newest first, then other albums alphabetically."""
+    if is_year(group) and alb in MONTHS:
+        return (0, -MONTHS.index(alb), "")
+    return (1, 0, alb.lower())
+
+
+# ----------------------------------------------------------------------------- assets
+def clean(s):
+    s = (s or "").replace("\u0000", "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def is_junk(d):
+    return any(re.search(p, d.strip(), re.I) for p in JUNK_DESC)
+
+
+def when(asset):
+    """Local date-time string 'YYYY-MM-DD HH:MM:SS' for sorting and display, or ''."""
+    ex = asset.get("exifInfo") or {}
+    for v in (asset.get("localDateTime"), ex.get("dateTimeOriginal"), asset.get("fileCreatedAt")):
+        if v:
+            try:
+                d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+                return d.strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+    return ""
+
+
+def place(ex):
+    city, state, country = ex.get("city"), ex.get("state"), ex.get("country")
+    if country in USA:
+        st = US_STATES.get(state or "", state or "")
+        return ", ".join(x for x in (city, st) if x)
+    return ", ".join(x for x in (city or state, country) if x)
+
+
+def names_phrase(names):
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if len(names) > 4:
+        return ", ".join(names[:3]) + f" and {len(names) - 3} others"
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def keep(asset):
+    if asset.get("isTrashed") or asset.get("isArchived"):
+        return False
+    vis = asset.get("visibility")
+    if vis is not None and vis != "timeline":
+        return False
+    return asset.get("type") in ("IMAGE", "VIDEO")
+
+
+def describe(asset, generated):
+    """-> (description, [hidden tags], type letter)."""
+    ex = asset.get("exifInfo") or {}
+    raw = ex.get("description") or ""
+    desc, _, oldtags = raw.partition("##")         # '##' tags, as on mcafeefamily
+    desc = clean(desc)
+    if desc and is_junk(desc):
+        desc = ""
+    tags = [clean(t) for t in oldtags.split(";") if clean(t)]
+    people = []
+    for p in asset.get("people") or []:
+        n = clean(p.get("name"))
+        if n and not p.get("isHidden") and n not in people:
+            people.append(n)
+    for t in asset.get("tags") or []:
+        v = clean(t.get("value") or t.get("name"))
+        if v:
+            tags.append(v)
+    where = place(ex)
+    w = when(asset)
+    gdesc, gtags = generated.get(asset["id"], ("", []))
+    if not desc:
+        desc = gdesc
+    if not desc:
+        bits = [names_phrase(people), where]
+        desc = ", ".join(b for b in bits if b)
+    if not desc and w:
+        d = datetime.strptime(w[:10], "%Y-%m-%d")
+        desc = f"{d.day} {LONG[d.month - 1]} {d.year}"
+    if not desc:
+        desc = "Untitled"
+    extra = people + tags + gtags
+    if where:
+        extra.append(where)
+    if w:
+        extra += [MONTHS[int(w[5:7]) - 1], w[:4]]
+    # duplicates differing only in spaces/punctuation ('Hermosa Beach,CA' and 'Hermosa Beach, CA')
+    # are dropped, as are tags already in the description
+    seen, hidden = set(), []
+    squash = lambda x: re.sub(r"[^0-9a-z]+", "", x.lower())
+    dl = squash(desc)
+    for t in extra:
+        t = t.replace(";", ",").replace("##", "").strip()
+        k = squash(t)
+        if k and k not in seen and k not in dl:
+            seen.add(k)
+            hidden.append(t)
+    return desc, hidden, ("v" if asset["type"] == "VIDEO" else "p")
+
+
+def read_generated(path):
+    out = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip() or line.startswith("#") or "," not in line:
+            continue
+        aid, _, rest = line.partition(",")
+        d, _, t = rest.partition("##")
+        out[aid.strip()] = (clean(d), [clean(x) for x in t.split(";") if clean(x)])
+    return out
+
+
+def motion_halves(assets):
+    """Ids of videos that are the moving half of a live/motion photo."""
+    ids = {a.get("livePhotoVideoId") for a in assets if a.get("livePhotoVideoId")}
+    stems = {(a.get("originalFileName") or "").rsplit(".", 1)[0]
+             for a in assets if a.get("type") == "IMAGE"}
+    for a in assets:
+        if a.get("type") == "VIDEO" and (a.get("originalFileName") or "").rsplit(".", 1)[0] in stems:
+            ids.add(a["id"])
+    return ids
+
+
+# ----------------------------------------------------------------------------- build
+def build(api):
+    started = time.time()
+    me = api.me()
+    log(f"Immich user: {me.get('name') or me.get('email')} ({me['id']})")
+    albums = api.albums(INCLUDE_SHARED)
+    if not INCLUDE_SHARED:
+        albums = [a for a in albums if a.get("ownerId", me["id"]) == me["id"]]
+    log(f"{len(albums)} albums ({'including' if INCLUDE_SHARED else 'not including'} "
+        f"albums shared with you)")
+    generated = read_generated(DATA_DIR / "generated.csv")
+    if generated:
+        log(f"{len(generated)} generated descriptions/tags read from generated.csv")
+
+    tree = {}   # (group, album) -> {"desc":..., "cover":..., "main": [assets], "sections": {}}
+    for al in albums:
+        parsed = parse_album(al.get("albumName"))
+        if not parsed:
+            log(f"  skipped album with no usable name: {al.get('albumName')!r}")
+            continue
+        g, a, s = parsed
+        node = tree.setdefault((g, a), {"desc": "", "cover": None, "main": [], "sections": {}})
+        try:
+            assets = api.album_assets(al)
+        except RuntimeError as e:
+            log(f"  ERROR reading album {al.get('albumName')!r}: {e}")
+            raise
+        halves = motion_halves(assets)
+        assets = [x for x in assets if keep(x) and x["id"] not in halves]
+        desc = (al.get("description") or "").strip()
+        if s:
+            sec = node["sections"].setdefault(s, {"desc": "", "assets": []})
+            sec["assets"] += assets
+            sec["desc"] = desc or sec["desc"]
+        else:
+            node["main"] += assets
+            node["desc"] = desc or node["desc"]
+            node["cover"] = al.get("albumThumbnailAssetId") or node["cover"]
+
+    keys = sorted(tree, key=lambda k: (group_key(k[0]), album_key(*k)))
+    keys = [k for k in keys if tree[k]["main"] or any(s["assets"] for s in tree[k]["sections"].values())]
+    groups = []
+    for g, _ in keys:
+        if g not in groups:
+            groups.append(g)
+
+    # Each album's item list, chronological; sections after the album's own photos.
+    month_items, month_meta = [], []
+    for g, a in keys:
+        node = tree[(g, a)]
+        items, seen = [], set()
+
+        def add(assets):
+            for x in sorted(assets, key=lambda x: (when(x) or "9999", x.get("originalFileName") or "")):
+                if x["id"] in seen:
+                    continue
+                seen.add(x["id"])
+                d, hidden, t = describe(x, generated)
+                items.append([x["id"], t, d, ";".join(hidden), when(x)[:16]])
+
+        add(node["main"])
+        secs = sorted(node["sections"].items(),
+                      key=lambda kv: (min((when(x) for x in kv[1]["assets"] if when(x)), default="9999"),
+                                      kv[0].lower()))
+        for name, sec in secs:
+            if not sec["assets"]:
+                continue
+            items.append(["", "s", name.replace("_", " "), sec["desc"], ""])
+            add(sec["assets"])
+        start = next((i for i, it in enumerate(items) if it[0] == node["cover"]), None)
+        if start is None:
+            start = next((i for i, it in enumerate(items) if it[1] == "p"),
+                         next((i for i, it in enumerate(items) if it[1] == "v"), 0))
+        label = LONG[MONTHS.index(a)] if is_year(g) and a in MONTHS else a.replace("_", " ")
+        month_items.append(items)
+        month_meta.append({"y": g, "m": a, "label": label, "n": len(items), "start": start,
+                           "diary": bool(node["desc"]), "desc": node["desc"],
+                           "secdesc": [(it[2], it[3]) for it in items if it[1] == "s" and it[3]]})
+
+    # Global sequence = menu order reversed (oldest album first), so Next moves forward in time.
+    off = 0
+    for i in reversed(range(len(month_meta))):
+        month_meta[i]["off"] = off
+        off += month_meta[i]["n"]
+    total_items = off
+
+    version = datetime.now().strftime("%Y%m%d-%H%M%S")
+    files = {}
+    months_index = []
+    for i, (meta, items) in enumerate(zip(month_meta, month_items)):
+        files[f"m{i}.json"] = {"desc": meta["desc"], "items": items}
+        months_index.append({k: meta[k] for k in ("y", "m", "label", "n", "start", "off", "diary")})
+    for k, g in enumerate(groups):
+        rows = []
+        for i, meta in enumerate(month_meta):
+            if meta["y"] != g:
+                continue
+            for j, it in enumerate(month_items[i]):
+                if it[1] in ("p", "v"):
+                    rows.append((meta["off"] + j, it[0], it[1], (it[2] + "##" + it[3]).lower()))
+        rows.sort()
+        files[f"s{k}.json"] = {"g": [r[0] for r in rows], "id": [r[1] for r in rows],
+                               "t": "".join(r[2] for r in rows), "x": [r[3] for r in rows]}
+    diaries = []
+    for meta in month_meta:
+        title = meta["label"] if not is_year(meta["y"]) else f"{meta['label']} {meta['y']}"
+        if meta["desc"]:
+            diaries.append([title, meta["desc"]])
+        for sname, sdesc in meta["secdesc"]:
+            diaries.append([f"{title}: {sname}", sdesc])
+    files["diaries.json"] = diaries
+    photos = sum(1 for items in month_items for it in items if it[1] == "p")
+    videos = sum(1 for items in month_items for it in items if it[1] == "v")
+    index = {"title": SITE_TITLE, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "version": version, "groups": groups, "months": months_index,
+             "total": total_items, "photos": photos, "videos": videos,
+             "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE]}
+
+    # Write only when something changed.
+    digest = hashlib.sha256(json.dumps([index["title"], index["groups"], months_index, files],
+                                       sort_keys=True).encode()).hexdigest()
+    site = DATA_DIR / "site"
+    site.mkdir(parents=True, exist_ok=True)
+    stamp = DATA_DIR / "last_digest"
+    if stamp.exists() and stamp.read_text() == digest and (site / "index.json").exists():
+        log(f"No changes ({photos} photos, {videos} videos in {len(month_meta)} albums).")
+        return
+    vdir = site / version
+    tmp = site / (version + ".tmp")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir()
+    for name, data in files.items():
+        (tmp / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+                                encoding="utf-8")
+    os.replace(tmp, vdir)
+    ids = sorted({it[0] for items in month_items for it in items if it[0]})
+    amap = DATA_DIR / "allowed.map.tmp"
+    amap.write_text("".join(f'"{i}" 1;\n' for i in ids))
+    os.replace(amap, DATA_DIR / "allowed.map")
+    itmp = site / "index.json.tmp"
+    itmp.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(itmp, site / "index.json")
+    stamp.write_text(digest)
+    # remove old versions, keeping a few for pages still open
+    old = sorted(p for p in site.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}-\d{6}(\.tmp)?", p.name))
+    for p in old[:-KEEP_VERSIONS]:
+        shutil.rmtree(p, ignore_errors=True)
+    log(f"Wrote version {version}: {photos} photos, {videos} videos, {len(month_meta)} albums "
+        f"in {len(groups)} groups, {len(diaries)} diaries ({time.time() - started:.0f} s).")
+
+
+def run_once():
+    log.lines = []
+    log(f"build {datetime.now():%Y-%m-%d %H:%M:%S}  Immich={IMMICH_URL}")
+    if not IMMICH_URL or not API_KEY:
+        log("IMMICH_URL and IMMICH_API_KEY must be set.")
+        return False
+    ok = True
+    try:
+        build(Immich(IMMICH_URL, API_KEY))
+    except Exception as e:                      # noqa: BLE001 -- keep the old site, report
+        log(f"BUILD FAILED, the site keeps its previous data: {e}")
+        ok = False
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "build.log").write_text("\n".join(log.lines) + "\n", encoding="utf-8")
+    return ok
+
+
+def main():
+    if "--once" in sys.argv:
+        sys.exit(0 if run_once() else 1)
+    while True:
+        run_once()
+        time.sleep(max(1.0, INTERVAL) * 60)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,36 @@
+# Immich front end: a read-only website for one Immich user's albums.
+# 1. cp .env.example .env   and fill in IMMICH_URL and IMMICH_API_KEY
+# 2. docker compose up -d --build
+# 3. open http://<this machine>:8080   (first build: watch  docker compose logs -f builder)
+services:
+  builder:
+    build: ./builder
+    container_name: immich-frontend-builder
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    networks: [immich]
+
+  web:
+    build: ./web
+    container_name: immich-frontend-web
+    env_file: .env
+    volumes:
+      - ./data:/data:ro
+      - cache:/var/cache/nginx/immich
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+    networks: [immich]
+
+volumes:
+  cache:
+
+# If Immich runs in Docker on the same machine, join its network so IMMICH_URL can be
+# http://immich_server:2283. Find the name with:  docker network ls   (often immich_default).
+# If Immich is elsewhere, use its address in IMMICH_URL and delete "external: true" and "name:".
+networks:
+  immich:
+    external: true
+    name: ${IMMICH_NETWORK:-immich_default}

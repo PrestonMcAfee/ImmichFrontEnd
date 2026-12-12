@@ -1,0 +1,77 @@
+# nginx config for the Immich front end. ${...} values are filled in from the environment
+# when the container starts (IMMICH_URL, IMMICH_API_KEY, CACHE_SIZE, DNS_RESOLVER).
+# Everything else is plain nginx: the site is static files, and pictures/videos are fetched
+# from Immich with the API key added here, so the key never reaches the browser.
+
+resolver ${DNS_RESOLVER} ipv6=off valid=60s;
+
+proxy_cache_path /var/cache/nginx/immich levels=1:2 keys_zone=immich:50m
+                 max_size=${CACHE_SIZE} inactive=60d use_temp_path=off;
+
+# Only assets the builder published may be fetched (the builder writes this list).
+map_hash_max_size 2097152;
+map_hash_bucket_size 128;
+map $aid $asset_ok {
+    default 0;
+    include /data/allowed.map;
+}
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types application/json application/javascript text/css text/plain;
+
+    # the app itself
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+
+    # data written by the builder; index.json changes, version folders never do
+    location = /data/index.json {
+        alias /data/site/index.json;
+        add_header Cache-Control "no-cache";
+    }
+    location /data/ {
+        alias /data/site/;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # thumbnails (history, lists) and previews (the main picture)
+    location ~ "^/thumb/(?<aid>[0-9a-f-]{36})$" {
+        if ($asset_ok = 0) { return 404; }
+        proxy_pass ${IMMICH_URL}/api/assets/$aid/thumbnail?size=thumbnail;
+        include /etc/nginx/conf.d/immich_proxy.inc;
+    }
+    location ~ "^/img/(?<aid>[0-9a-f-]{36})$" {
+        if ($asset_ok = 0) { return 404; }
+        proxy_pass ${IMMICH_URL}/api/assets/$aid/thumbnail?size=preview;
+        include /etc/nginx/conf.d/immich_proxy.inc;
+    }
+
+    # videos: streamed (range requests passed through), not cached
+    location ~ "^/video/(?<aid>[0-9a-f-]{36})$" {
+        if ($asset_ok = 0) { return 404; }
+        proxy_pass ${IMMICH_URL}/api/assets/$aid/video/playback;
+        proxy_set_header x-api-key "${IMMICH_API_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_hide_header Set-Cookie;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    # the builder's report, handy when troubleshooting
+    location = /build.log {
+        alias /data/build.log;
+        default_type text/plain;
+        add_header Cache-Control "no-cache";
+    }
+}
