@@ -30,11 +30,14 @@ import re
 import shutil
 import signal
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 # ----------------------------------------------------------------------------- settings
 def env(name, default=""):
@@ -54,6 +57,7 @@ PREVIEW_SIZE = int(env("PREVIEW_SIZE", "1440") or 1440)   # Immich's preview siz
 WEB_TYPES = {"jpg", "jpeg", "png", "gif", "webp"}
 MAX_HEADING = 60                                          # longer first paragraphs are captions
 KEEP_VERSIONS = 3
+SMART_PORT = int(env("SMART_PORT", "8000") or 8000)       # context search, for the web server
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 LONG = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -514,6 +518,83 @@ def build(api):
         f"in {len(groups)} groups, {len(diaries)} diaries ({time.time() - started:.0f} s).")
 
 
+# ----------------------------------------------------------------------------- context search
+# The browser cannot ask Immich itself (the API key stays on the server), and Immich's answers
+# include photos that are not published. So the web server passes  /smart?q=...  to this small
+# server, which asks Immich's smart (context) search and returns only published photos, as their
+# positions in the site's sequence, best match first:  {"g": [12345, 678, ...]}
+PUBLISHED = {}                                  # asset id -> position (g) of its first listing
+
+
+def load_published():
+    """Asset id -> position, from the site data now being served."""
+    global PUBLISHED
+    try:
+        idx = json.loads((DATA_DIR / "site/index.json").read_text(encoding="utf-8"))
+        out = {}
+        for k in range(len(idx["groups"])):
+            sh = json.loads((DATA_DIR / "site" / idx["version"] / f"s{k}.json").read_text(encoding="utf-8"))
+            for g, i in zip(sh["g"], sh["id"]):
+                if i not in out or g < out[i]:
+                    out[i] = g
+        PUBLISHED = out
+    except (OSError, ValueError, KeyError):
+        pass
+
+
+class SmartHandler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, obj):
+        data = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path != "/smart":
+            return self.reply(404, {"error": "not found"})
+        qs = parse_qs(u.query)
+        q = (qs.get("q", [""])[0] or "").strip()[:300]
+        try:
+            want = max(1, min(int(qs.get("n", ["300"])[0]), 1000))
+        except ValueError:
+            want = 300
+        if not q:
+            return self.reply(400, {"error": "empty search"})
+        api = Immich(IMMICH_URL, API_KEY)
+        out, seen, page = [], set(), 1
+        try:
+            while len(out) < want and page <= 10:
+                res = api.call("POST", "/api/search/smart", {"query": q, "page": page, "size": 250}) or {}
+                block = res.get("assets", {})
+                for a in block.get("items", []):
+                    g = PUBLISHED.get(a.get("id"))
+                    if g is not None and g not in seen:
+                        seen.add(g)
+                        out.append(g)
+                if not block.get("nextPage"):
+                    break
+                page = int(block["nextPage"])
+        except (RuntimeError, ValueError) as e:
+            return self.reply(502, {"error": str(e)[:300]})
+        self.reply(200, {"g": out[:want]})
+
+
+def serve_smart():
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", SMART_PORT), SmartHandler)
+    except OSError as e:
+        print(f"context search server not started (port {SMART_PORT}): {e}", flush=True)
+        return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
 def run_once():
     log.lines = []
     log(f"build {datetime.now():%Y-%m-%d %H:%M:%S}  Immich={IMMICH_URL}")
@@ -528,6 +609,7 @@ def run_once():
         ok = False
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "build.log").write_text("\n".join(log.lines) + "\n", encoding="utf-8")
+    load_published()
     return ok
 
 
@@ -536,6 +618,8 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     if "--once" in sys.argv:
         sys.exit(0 if run_once() else 1)
+    load_published()                            # serve searches from the current data at once
+    serve_smart()
     while True:
         run_once()
         time.sleep(max(1.0, INTERVAL) * 60)

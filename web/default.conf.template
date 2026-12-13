@@ -82,6 +82,15 @@ server {
         proxy_read_timeout 300s;
     }
 
+    # context (smart) search: answered by the builder, which asks Immich and returns only
+    # published photos. A variable in proxy_pass makes nginx look the builder up when asked,
+    # so nginx starts even if the builder is not running yet.
+    location = /smart {
+        proxy_pass ${SMART_URL}/smart$is_args$args;
+        proxy_read_timeout 90s;
+        add_header Cache-Control "no-store";
+    }
+
     # the builder's report, handy when troubleshooting
     location = /build.log {
         alias /data/build.log;

@@ -24,7 +24,10 @@ const S = {
   slidetime: 2000, sounds: false, voice: 0, tags: true,
   lw: 18, firstShown: false,
   oneSection: true,                              // opening a section closes the others
+  contextual: false,                             // searches use Immich's context search
+  smart: null,                                   // last context search: {q, list, i}
 };
+try { S.contextual = localStorage.getItem("contextual") === "1"; } catch (e) {}
 try { S.oneSection = localStorage.getItem("oneSection") !== "0"; } catch (e) {}
 const SPEEDS = [2000, 3000, 4000, 6000, 10000, 15000, 1000];
 
@@ -357,12 +360,42 @@ async function find(from) {
     });
     if (mi >= 0) return gotoAlbum(mi);
   }
+  if (S.contextual) return smartFind(raw.trim());
   lit(true);
   const g = await ask({ op: "find", q: raw.trim(), from: typeof from === "number" ? from : S.cur, back: true });
   if (g === null) { $("searchbox").value = "Not Found!"; lit(false); return false; }
   go(g);
   return true;
 }
+// Context search: Immich ranks the photos by how well they fit the words; the builder returns
+// the published ones, best first. Find goes to the best match, each further Find to the next.
+const smartCache = new Map();
+async function smartList(q) {
+  if (smartCache.has(q)) return smartCache.get(q);
+  const r = await fetch("smart?q=" + encodeURIComponent(q));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  if (smartCache.size > 20) smartCache.clear();
+  smartCache.set(q, j.g || []);
+  return j.g || [];
+}
+async function smartFind(q) {
+  lit(true);
+  let list;
+  try { list = await smartList(q); }
+  catch (e) { $("picname").textContent = "Contextual search is not available: " + e.message; lit(false); return false; }
+  if (!list.length) { $("searchbox").value = "Not Found!"; lit(false); return false; }
+  if (!S.smart || S.smart.q !== q) S.smart = { q, i: -1 };
+  S.smart.i = (S.smart.i + 1) % list.length;
+  go(list[S.smart.i]);
+  return true;
+}
+// the photos a slideshow over q may show: literal matches, or the best contextual matches
+async function matches(q) {
+  if (S.contextual && q) { try { return await smartList(q); } catch (e) { return []; } }
+  return ask({ op: "list", q });
+}
+
 async function randomOne(q) {
   const l = await ask({ op: "list", q });
   if (!l.length) { $("searchbox").value = "Not Found!"; return; }
@@ -371,7 +404,7 @@ async function randomOne(q) {
 async function wordcount(q) {
   if (q === "") { $("picname").textContent = `${S.idx.photos} photos in total`; return; }
   const n = await ask({ op: "count", q });
-  $("picname").textContent = `${n} photos match ${q}`;
+  $("picname").textContent = `${n} photos match ${q}` + (S.contextual ? " (word search)" : "");
 }
 $("findbtn").onclick = find;
 // Enter runs the search and leaves the box, so the arrow keys move through photos again
@@ -380,7 +413,7 @@ $("searchbox").addEventListener("keydown", e => { if (e.key === "Enter") { e.pre
 // ----------------------------------------------------------------------------- slideshows
 function startAuto(mode, q) {
   autooff();
-  S.auto = mode; S.autoQuery = q;
+  S.auto = mode; S.autoQuery = q; S.seekIdx = -1;
   if (mode === "random") $("searchbox").value = q ? "rndm:" + q : "Slideshow running";
   if (mode === "seq") $("searchbox").value = "Sequential running";
   lit(true);
@@ -389,12 +422,19 @@ function startAuto(mode, q) {
 async function step() {
   if (!S.auto) return;
   if (S.auto === "random") {
-    const l = await ask({ op: "list", q: S.autoQuery });
+    const l = await matches(S.autoQuery);
     if (S.auto !== "random") return;
     if (!l.length) { autooff(); $("searchbox").value = "Not Found!"; return; }
     return go(l[Math.floor(Math.random() * l.length)]);
   }
   if (S.auto === "seq") { const g = await media(S.cur + 1, 1, true); if (S.auto === "seq") go(g); return; }
+  if (S.auto === "seek" && S.contextual) {
+    const l = await matches(S.autoQuery);
+    if (S.auto !== "seek") return;
+    if (!l.length) { autooff(); $("searchbox").value = "Not Found!"; return; }
+    S.seekIdx = ((S.seekIdx ?? -1) + 1) % l.length;
+    return go(l[S.seekIdx]);
+  }
   if (S.auto === "seek") {
     const g = await ask({ op: "find", q: S.autoQuery, from: S.cur, back: false });
     if (S.auto !== "seek") return;
@@ -469,6 +509,11 @@ function speed() {
   const i = (SPEEDS.indexOf(S.slidetime) + 1) % SPEEDS.length; S.slidetime = SPEEDS[i];
   $("speedbtn").textContent = `Slide Speed: ${S.slidetime / 1000} sec`;
 }
+function setCtxLabel() {
+  $("ctxbtn").textContent = "Contextual Search: " + (S.contextual ? "On" : "Off");
+  $("searchbox").placeholder = S.contextual ? "Contextual search" : "Search";
+}
+setCtxLabel();
 function setOneSecLabel() { $("onesecbtn").textContent = "One Section Open: " + (S.oneSection ? "On" : "Off"); }
 setOneSecLabel();
 function setLeft() { document.documentElement.style.setProperty("--lw", S.lw + "%"); fitTitle(); }
@@ -482,6 +527,11 @@ const ACTIONS = {
   top: () => { gototop(); toggle("more", false); },
   bottom: () => { gotobot(); toggle("more", false); },
   speed,
+  contextual: () => {
+    S.contextual = !S.contextual; S.smart = null;
+    try { localStorage.setItem("contextual", S.contextual ? "1" : "0"); } catch (e) {}
+    setCtxLabel();
+  },
   onesec: () => {
     S.oneSection = !S.oneSection;
     try { localStorage.setItem("oneSection", S.oneSection ? "1" : "0"); } catch (e) {}

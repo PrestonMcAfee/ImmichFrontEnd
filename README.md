@@ -89,6 +89,10 @@ Info/Help in More lists everything. In short:
 * The bar along the photo starts with the file name (search finds file names too). The ⤓ button
   on the photo, or Download Original in More, saves the original file; it is hidden when the
   photo shown is the original already. The API key then also needs permission to download.
+* Contextual Search (in More, off by default, remembered by the browser) searches by what is in
+  the photos with Immich's context search ("dog on a beach"): Find shows the best match, each
+  further Find the next best; `rndm:` and `seq:` use the best matches too. It needs Immich's
+  machine learning (smart search) to be on, and the API key to be allowed to search.
 * Search box: `ginger` finds the previous photo mentioning Ginger (going back in time, wrapping
   round); `ginger||pup` either; `ellie&&sophie` both. Blank: a random photo.
 * `rndm` or `slideshow`: random slideshow. `rndm:ellie&&sophie`: random slideshow of the
@@ -136,6 +140,9 @@ builder (Python, every INTERVAL_MINUTES)          web (nginx)
 * nginx adds the API key when it fetches from Immich, so the key never reaches the browser, and
   it refuses any asset id the builder did not publish (`allowed.map`), so the site cannot be
   used to reach other photos in Immich.
+* Context search needs Immich and the API key, so the browser cannot ask Immich itself. The web
+  server passes `/smart?q=` to the builder, which asks Immich and returns only published photos,
+  as positions in the site, best match first. Unpublished photos and the key stay on the server.
 * A new build writes a new version folder and then switches `index.json` to it; pages that are
   open keep working, and nothing is rewritten when Immich has not changed.
 
