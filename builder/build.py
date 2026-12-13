@@ -451,7 +451,9 @@ def build(api):
         off += month_meta[i]["n"]
     total_items = off
 
-    version = datetime.now().strftime("%Y%m%d-%H%M%S")
+    # always UTC, so names sort by age whatever TZ is set to (a local-time name once sorted
+    # before older UTC ones and was cleaned away as the oldest)
+    version = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     files = {}
     months_index = []
     for i, (meta, items) in enumerate(zip(month_meta, month_items)):
@@ -490,13 +492,15 @@ def build(api):
     site = DATA_DIR / "site"
     site.mkdir(parents=True, exist_ok=True)
     stamp = DATA_DIR / "last_digest"
-    if stamp.exists() and stamp.read_text() == digest and (site / "index.json").exists():
+    if stamp.exists() and stamp.read_text() == digest and serving_ok(site):
         log(f"No changes ({photos} photos, {videos} videos in {len(month_meta)} albums).")
         return
     vdir = site / version
     tmp = site / (version + ".tmp")
     if tmp.exists():
         shutil.rmtree(tmp)
+    if vdir.exists():                            # two builds within one second
+        shutil.rmtree(vdir)
     tmp.mkdir()
     for name, data in files.items():
         (tmp / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")),
@@ -510,9 +514,11 @@ def build(api):
     itmp.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     os.replace(itmp, site / "index.json")
     stamp.write_text(digest)
-    # remove old versions, keeping a few for pages still open
-    old = sorted(p for p in site.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}-\d{6}(\.tmp)?", p.name))
-    for p in old[:-KEEP_VERSIONS]:
+    # remove old versions, oldest first by when they were written, keeping a few for pages
+    # still open; never the one just written
+    old = sorted((p for p in site.iterdir() if p.is_dir() and p != vdir
+                  and re.fullmatch(r"\d{8}-\d{6}(\.tmp)?", p.name)), key=lambda p: p.stat().st_mtime)
+    for p in old[:max(0, len(old) - (KEEP_VERSIONS - 1))]:
         shutil.rmtree(p, ignore_errors=True)
     log(f"Wrote version {version}: {photos} photos, {videos} videos, {len(month_meta)} albums "
         f"in {len(groups)} groups, {len(diaries)} diaries ({time.time() - started:.0f} s).")
@@ -593,6 +599,16 @@ def serve_smart():
         print(f"context search server not started (port {SMART_PORT}): {e}", flush=True)
         return
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+def serving_ok(site):
+    """True if index.json exists and the version folder it points to is complete."""
+    try:
+        idx = json.loads((site / "index.json").read_text(encoding="utf-8"))
+        v = site / idx["version"]
+        return (v / "m0.json").exists() and all((v / f"s{k}.json").exists() for k in range(len(idx["groups"])))
+    except (OSError, ValueError, KeyError):
+        return False
 
 
 def run_once():
