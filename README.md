@@ -232,6 +232,13 @@ times. Every request, thumbnails included, is in `docker compose logs web`, capp
 * Pictures missing but menus fine: `docker compose logs web`; a 404 on `/img/...` means the id is
   not in `data/allowed.map` (it reloads within a minute of a build), a 401/403 is the API key.
 
+## Tests
+
+`tests/test_site.py` runs the real builder and nginx config against a fake Immich with an invented
+library and checks the site in a headless browser (65 checks: menus, sections, search, slideshows,
+PDFs, downloads, the allow-list, rate limits, the visit log, the phone layout). GitHub runs it on
+every push. See `tests/README.md`.
+
 ## Layout of this repository
 
 ```
@@ -243,5 +250,7 @@ web/immich_proxy.inc.template
 web/30-visit-log.sh         makes the visit log folder writable
 web/40-watch-allowed-map.sh reloads nginx when the allow-list changes
 docker-compose.yml, .env.example
+tests/                      fake Immich and end-to-end test (see tests/README.md)
+.github/workflows/test.yml  runs the test on GitHub
 data/, logs/, pdfs/         created on first start (not in git)
 ```
