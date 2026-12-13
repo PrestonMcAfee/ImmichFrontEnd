@@ -97,7 +97,7 @@ Info/Help in More lists everything. In short:
 * Keys: Left/Right photo, Up/Down earlier/later album, Esc stops a slideshow or closes a menu; Alt+R, S, T, H, I,
   F, E, U, V as listed in Help.
 * Links: `?id=<asset id>` opens a photo (Share Link in More copies one);
-  `?year=2018&month=apr&search=joshua` opens an album and searches.
+  `?year=2018&month=apr&search=joshua` opens at the album's last match (Find goes back in time).
 
 ## Settings (`.env`)
 

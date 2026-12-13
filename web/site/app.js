@@ -73,16 +73,22 @@ async function start() {
 
   // deep links: ?id=  or  ?year=&month=  and/or  &search=
   const p = new URLSearchParams(location.search);
-  let target = null;
+  let target = null, searched = false;
   if (p.has("id")) { await searchReady; target = await ask({ op: "id", id: p.get("id") }); }
   if (target === null && p.has("year") && p.has("month")) {
     const y = p.get("year").toLowerCase(), mo = p.get("month").toLowerCase();
     const mi = S.months.findIndex(m => m.y.toLowerCase() === y && (m.m.toLowerCase() === mo || m.label.toLowerCase() === mo));
     if (mi >= 0) target = S.months[mi].off + S.months[mi].start;
+    // with a search too, the search starts from the end of that album (Find goes back in time),
+    // so it finds the album's last match first; its cover is shown only if nothing matches
+    if (mi >= 0 && p.has("search")) {
+      $("searchbox").value = p.get("search"); await searchReady; searched = true;
+      if (await find(S.months[mi].off + S.months[mi].n) !== false) return;   // not found: show the cover
+    }
   }
   if (target === null) target = home();
   await go(target);
-  if (p.has("search")) { $("searchbox").value = p.get("search"); await searchReady; find(); }
+  if (p.has("search") && !searched) { $("searchbox").value = p.get("search"); await searchReady; find(); }
 }
 
 function home() { const m = S.months[0]; return m.off + m.start; }
@@ -328,7 +334,9 @@ pd.addEventListener("touchend", e => {
 
 // ----------------------------------------------------------------------------- search
 function cmd(x, names) { for (const n of names) if (x.startsWith(n)) return x.slice(n.length).trim(); return null; }
-async function find() {
+// Find: from the current photo (or position "from") back in time to the previous match.
+// Returns true if it went to a match.
+async function find(from) {
   const raw = $("searchbox").value;
   if (S.auto) { autooff(); return; }                 // Find stops a running slideshow
   const x = raw.trim().toLowerCase();
@@ -350,9 +358,10 @@ async function find() {
     if (mi >= 0) return gotoAlbum(mi);
   }
   lit(true);
-  const g = await ask({ op: "find", q: raw.trim(), from: S.cur, back: true });
-  if (g === null) { $("searchbox").value = "Not Found!"; lit(false); return; }
+  const g = await ask({ op: "find", q: raw.trim(), from: typeof from === "number" ? from : S.cur, back: true });
+  if (g === null) { $("searchbox").value = "Not Found!"; lit(false); return false; }
   go(g);
+  return true;
 }
 async function randomOne(q) {
   const l = await ask({ op: "list", q });
