@@ -454,7 +454,8 @@ def build(api):
 
         docs = set()
 
-        def add(assets):
+        def rows_for(assets):
+            out = []
             for x in order(assets):
                 if x["id"] in seen:
                     continue
@@ -469,20 +470,26 @@ def build(api):
                     raw = clean(((x.get("exifInfo") or {}).get("description") or "").partition("##")[0])
                     name = re.sub(r",?\s*page\s*\d+\s*$", "", raw, flags=re.I).strip()
                     stem = rel.rsplit("/", 1)[-1][:-4].replace("_", " ")
-                    items.append([x["id"], "d", name or stem, ";".join(hidden), when(x)[:16],
-                                  rel.rsplit("/", 1)[-1], 0, rel])
+                    out.append([x["id"], "d", name or stem, ";".join(hidden), when(x)[:16],
+                                rel.rsplit("/", 1)[-1], 0, rel])
                     doc_first[rel] = doc_first.get(rel, x["id"])
                     continue
-                items.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
-                              x.get("originalFileName") or "", show_original(x)])
+                out.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
+                            x.get("originalFileName") or "", show_original(x)])
+            return out
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
-        add([x for x in node["main"] if x["id"] not in in_sections])
+        items += rows_for([x for x in node["main"] if x["id"] not in in_sections])
         secs = sorted(node["sections"].items(),
                       key=lambda kv: (min((when(x) for x in kv[1]["assets"] if when(x)), default="9999"),
                                       natural(kv[0])))
+        # A section needs at least two entries: one with a single entry (a PDF, a lone photo)
+        # gets no heading, and its entry joins the album's own list, after the album's photos.
+        singles, blocks = [], []
         for name, sec in secs:
-            if not sec["assets"]:
+            rows = rows_for(sec["assets"])
+            if len(rows) < 2:
+                singles += rows
                 continue
             paras = [p.strip() for p in re.split(r"\n\s*\n", sec["desc"] or "") if p.strip()]
             # a long first paragraph (a caption, not a title) stays in the diary; the album's
@@ -491,14 +498,13 @@ def build(api):
                 heading, diary = paras[0], paras[1:]
             else:
                 heading, diary = name.replace("_", " "), paras
-            row = ["", "s", heading, "\n\n".join(diary), "", len(items) + 1]
-            items.append(row)
-            first = len(items)
-            add(sec["assets"])
-            if len(items) == first:                   # all of them shown earlier: no heading
-                items.pop()
-                continue
-            row[5] = next((i for i in range(first, len(items)) if items[i][0] == sec["cover"]), first)
+            blocks.append((heading, diary, rows, sec["cover"]))
+        items += singles
+        for heading, diary, rows, cover in blocks:
+            first = len(items) + 1
+            start_at = next((first + k for k, r in enumerate(rows) if r[0] == cover), first)
+            items.append(["", "s", heading, "\n\n".join(diary), "", start_at])
+            items += rows
         start = next((i for i, it in enumerate(items) if it[0] == node["cover"]), None)
         if start is None:
             start = next((i for i, it in enumerate(items) if it[1] == "p"),
