@@ -1,6 +1,6 @@
 # Immich Front End
 
-A fast, read-only website for browsing Immich albums.  It is based on a private website I developed over the past 27 years, which grouped photos and videos into year folders with month subfolders, and some other folders.  It offers easy navigation, both literal and contextual search, flexible slideshows, and voice reading.  It is quite light-weight as immich does all the heavy lifting.  Claude wrote the code.
+A fast, read-only website for browsing Immich albums in docker with docker-compose.  It is based on a private website I developed over the past 27 years, which grouped photos and videos into year folders with month subfolders, and some other folders.  It offers easy navigation, both literal and contextual search, flexible slideshows, and voice reading.  It is quite light-weight as immich does all the heavy lifting.  Claude wrote the code.
 
 It only shows albums.  I use immich to upload photos but only add the better ones to albums.  ImmichFrontEnd expects albums to be organized in two levels: Year / Month, Travel / Mexico, Events / Wedding.  Direct navigation works by first selecting a top level (in my case, mostly years):
 
