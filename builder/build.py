@@ -298,7 +298,7 @@ def describe(asset, generated):
     if where:
         extra.append(where)
     if w:
-        extra += [MONTHS[int(w[5:7]) - 1], w[:4]]
+        extra += [LONG[int(w[5:7]) - 1], w[:4]]          # "June" (a search for "jun" finds it too)
     # duplicates differing only in spaces/punctuation ('Hermosa Beach,CA' and 'Hermosa Beach, CA')
     # are dropped, as are tags already in the description
     seen, hidden = set(), []
