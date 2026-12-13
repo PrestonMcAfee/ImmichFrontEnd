@@ -232,8 +232,8 @@ function openMenu(kind, group) {
 }
 function menuOpen() { return $("menu").classList.contains("on"); }
 function closeMenu() { $("menu").classList.remove("on"); if (S.curMi >= 0) syncMenus(S.curMi); }
-$("yearbtn").onclick = e => { e.stopPropagation(); menuOpen() && $("menu").dataset.kind === "year" ? closeMenu() : openMenu("year"); };
-$("monthbtn").onclick = e => { e.stopPropagation(); menuOpen() && $("menu").dataset.kind === "month" ? closeMenu() : openMenu("month"); };
+$("yearbtn").onclick = e => { e.stopPropagation(); toggle("more", false); menuOpen() && $("menu").dataset.kind === "year" ? closeMenu() : openMenu("year"); };
+$("monthbtn").onclick = e => { e.stopPropagation(); toggle("more", false); menuOpen() && $("menu").dataset.kind === "month" ? closeMenu() : openMenu("month"); };
 document.addEventListener("click", e => { if (menuOpen() && !e.target.closest("#menu")) closeMenu(); });
 function gotoAlbum(mi) { autooff(); const m = S.months[mi]; go(m.off + m.start); }
 function earlierAlbum() { const i = S.byOff.indexOf(S.curMi); if (i > 0) gotoAlbum(S.byOff[i - 1]); }
@@ -407,9 +407,9 @@ async function wordcount(q) {
   const n = await ask({ op: "count", q });
   $("picname").textContent = `${n} photos match ${q}` + (S.contextual ? " (word search)" : "");
 }
-$("findbtn").onclick = find;
+$("findbtn").onclick = () => { toggle("more", false); find(); };
 // Enter runs the search and leaves the box, so the arrow keys move through photos again
-$("searchbox").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); find(); } });
+$("searchbox").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); toggle("more", false); find(); } });
 
 // ----------------------------------------------------------------------------- slideshows
 function startAuto(mode, q) {
@@ -529,6 +529,7 @@ const ACTIONS = {
   bottom: () => { gotobot(); toggle("more", false); },
   speed,
   contextual: () => {
+    toggle("more", false);
     S.contextual = !S.contextual; S.smart = null;
     try { localStorage.setItem("contextual", S.contextual ? "1" : "0"); } catch (e) {}
     setCtxLabel();
@@ -565,6 +566,7 @@ function populateVoices() {
 populateVoices();
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = populateVoices;
 $("voiceselect").addEventListener("change", e => {
+  toggle("more", false);
   const v = e.target.value;
   if (v === "off") S.sounds = false;
   else if (v === "on") S.sounds = true;
@@ -589,8 +591,8 @@ document.addEventListener("keydown", e => {
   switch (e.key) {
     case "ArrowRight": e.preventDefault(); nextPic(); break;
     case "ArrowLeft": e.preventDefault(); prevPic(); break;
-    case "ArrowUp": e.preventDefault(); autooff(); earlierAlbum(); break;
-    case "ArrowDown": e.preventDefault(); autooff(); laterAlbum(); break;
+    case "ArrowUp": e.preventDefault(); autooff(); laterAlbum(); break;      // up is more recent, as in Immich
+    case "ArrowDown": e.preventDefault(); autooff(); earlierAlbum(); break;
     case "Escape": autooff(); PANELS.forEach(p => toggle(p, false)); break;
   }
 });

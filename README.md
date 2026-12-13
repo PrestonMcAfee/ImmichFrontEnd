@@ -84,7 +84,8 @@ Info/Help in More lists everything. In short:
 * Sections (&#9679;) start closed; clicking one opens it (&#9675;) and shows its cover photo. The
   section holding the current photo opens by itself. With One Section Open (in More, on by
   default, remembered by the browser) opening a section closes the others.
-* The arrows beside the title: &#8592; &#8594; photo, &#8593; &#8595; album.
+* The arrows beside the title: &#8592; &#8594; photo, &#8595; &#8593; album (up is more recent, as
+  in Immich); earlier on the left of the title, later on the right.
 
 * The bar along the photo starts with the file name (search finds file names too). The ⤓ button
   on the photo, or Download Original in More, saves the original file; it is hidden when the
@@ -98,7 +99,7 @@ Info/Help in More lists everything. In short:
 * `rndm` or `slideshow`: random slideshow. `rndm:ellie&&sophie`: random slideshow of the
   matches, each equally likely. `sequential`: play forward from here. `seq:tanzania`: play the
   matches forward. `w:ginger`: count matches. `jun 2018`: go to that album.
-* Keys: Left/Right photo, Up/Down earlier/later album, Esc stops a slideshow or closes a menu; Alt+R, S, T, H, I,
+* Keys: Left/Right photo, Down/Up earlier/later album, Esc stops a slideshow or closes a menu; Alt+R, S, T, H, I,
   F, E, U, V as listed in Help.
 * Links: `?id=<asset id>` opens a photo (Share Link in More copies one);
   `?year=2018&month=apr&search=joshua` opens at the album's last match (Find goes back in time).

@@ -12,12 +12,12 @@
 <div id="lft">
   <div id="header">
     <div class="arrows">
-      <button id="mup" class="arrow" title="Earlier album (Up arrow)">&#8593;</button>
+      <button id="mup" class="arrow" title="Earlier album (Down arrow)">&#8595;</button>
       <button id="prevpic" class="arrow" title="Previous photo (Left arrow)">&#8592;</button>
     </div>
     <div id="title" title="Go to the newest album">Photo Albums</div>
     <div class="arrows">
-      <button id="mdn" class="arrow" title="Later album (Down arrow)">&#8595;</button>
+      <button id="mdn" class="arrow" title="Later album (Up arrow)">&#8593;</button>
       <button id="nextpic" class="arrow" title="Next photo (Right arrow)">&#8594;</button>
     </div>
   </div>
@@ -41,10 +41,10 @@
   <div id="displaytags"><span id="tagspan"></span> <span id="loadtime"></span></div>
   <div id="cntrl">
     <button class="cb" id="c-first" title="First photo of this album">&#8676;</button>
-    <button class="cb" id="c-up" title="Earlier album">&#8593;</button>
+    <button class="cb" id="c-up" title="Earlier album">&#8595;</button>
     <button class="cb" id="c-prev" title="Previous photo">&#9664;</button>
     <button class="cb" id="c-next" title="Next photo">&#9654;</button>
-    <button class="cb" id="c-dn" title="Later album">&#8595;</button>
+    <button class="cb" id="c-dn" title="Later album">&#8593;</button>
     <button class="cb" id="c-info" title="More">&#9432;</button>
   </div>
 </div>
@@ -87,7 +87,7 @@
   <ul>
     <li>Choose a group (a year, Older, Other, ...); its albums then appear to choose from. The album opens at its cover photo.</li>
     <li>Sections of an album (&#9679;) start closed. Click a section to open it (&#9675;) and see its cover photo; click again to close it. The section holding the current photo opens by itself. With One Section Open (in More; on unless you turn it off), opening a section closes the others.</li>
-    <li>Beside the title, &#8592; and &#8594; (or the Left and Right keys, or swiping on a phone) move one photo earlier or later; &#8593; and &#8595; (or the Up and Down keys) move one album earlier or later. Going past the last photo of an album continues with the next album, so photos always run forward in time.</li>
+    <li>Beside the title, &#8592; and &#8594; (or the Left and Right keys, or swiping on a phone) move one photo earlier or later; &#8595; and &#8593; (or the Down and Up keys) move one album earlier or later. As in Immich, up is more recent. Earlier is on the left of the title, later on the right. Going past the last photo of an album continues with the next album, so photos always run forward in time.</li>
     <li>Click the title to go to the newest album.</li>
     <li>Type in the search box and press Enter or Find. Find goes back in time from the current photo to the previous match, and wraps around. Capitals are ignored. Search covers the description and hidden tags: people, Immich tags, place, month and year.</li>
     <li><b>a||b</b> finds photos with a or b; <b>a&amp;&amp;b</b> finds photos with both (e.g. <i>ellie&amp;&amp;sophie</i>). Spaces count.</li>
