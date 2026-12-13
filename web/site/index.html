@@ -37,6 +37,8 @@
 <div id="photodiv">
   <img id="imgdisplay" alt="">
   <video id="viddisplay" controls playsinline preload="metadata"></video>
+  <iframe id="docframe" title="PDF"></iframe>
+  <a id="docopen" target="_blank" rel="noopener">Open PDF</a>
   <a id="dlbtn" class="off" title="Download the original file (Alt+D)" download>&#10515;</a>
   <div id="displaytags"><span id="tagspan"></span> <span id="loadtime"></span></div>
   <div id="cntrl">
@@ -100,6 +102,7 @@
     <li>Any button, arrow or Escape stops a slideshow. Slide speed is in More.</li>
     <li>Share Link (in More) copies a link to the current photo. The &#10515; button on the photo (or Download Original in More, or Alt+D) saves the original file, at full quality; it is hidden when the photo shown is already the original.</li>
     <li>The bar along the photo starts with the file's name; a search finds file names too.</li>
+    <li>&#128196; marks a PDF. It opens in the photo space (on a phone, its first page with an Open PDF button); &#10515; saves it. Slideshows and random photos skip PDFs.</li>
     <li>Links: <i>?id=</i><i>asset</i> opens a photo; <i>?year=2018&amp;month=apr&amp;search=joshua</i> opens at the album's last match; Find then goes back from there.</li>
     <li>Keys: Alt+R random, Alt+S sequential, Alt+T tags, Alt+H history, Alt+I help, Alt+F find, Alt+E search box, Alt+U top of list, Alt+V voice, Alt+D download.</li>
   </ul>

@@ -39,6 +39,7 @@ button, select, input { font: inherit; }
 #navg .bb:hover { background: #333; }
 #navg .bb.cur { background: #fff; color: #c00; }
 #navg .bb.vid::before { content: "\25B6\00a0"; color: #0ff; }
+#navg .bb.doc::before { content: "\1F4C4\00a0"; }
 #navg details.sec { margin: 0; }
 #navg details.sec > summary { font-size: .92em; list-style: none; cursor: pointer; color: #0ff;
                               padding: .15vh .2vw; border-radius: 3px; }
@@ -56,6 +57,13 @@ button, select, input { font: inherit; }
 #imgdisplay, #viddisplay { position: absolute; inset: 0; width: 100%; height: 100%;
                             object-fit: contain; object-position: left top; }   /* not centred */
 #viddisplay { display: none; background: #000; }
+#docframe { display: none; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+#docopen { display: none; position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 6;
+           padding: .6em 1.2em; border-radius: 6px; background: #003333; color: #ff0; border: 1px solid #ff0;
+           text-decoration: none; font-size: 1.2em; }
+#photodiv.doc #docopen { display: block; }
+body.desktop #photodiv.doc #docframe { display: block; }
+body.desktop #photodiv.doc #imgdisplay, body.desktop #photodiv.doc #docopen { display: none; }
 #photodiv.video #viddisplay { display: block; }
 #photodiv.video #imgdisplay { display: none; }
 #displaytags { position: absolute; left: 0; right: 0; bottom: 0; padding: .4vh .5vw;

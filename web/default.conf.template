@@ -42,6 +42,7 @@ map $uri $visit {
     ~^/img/      1;
     ~^/orig/     1;
     ~^/video/    1;
+    ~^/pdf/      1;
     /smart       1;
 }
 map $time_iso8601 $log_month {
@@ -105,6 +106,15 @@ server {
         proxy_buffering off;
         proxy_read_timeout 300s;
         add_header Cache-Control "public, max-age=604800";
+    }
+
+    # original PDFs from the pdfs folder (only .pdf files)
+    location /pdf/ {
+        alias /pdfs/;
+        if ($uri !~* "\.pdf$") { return 404; }
+        default_type application/pdf;
+        types { application/pdf pdf; }
+        add_header Cache-Control "public, max-age=86400";
     }
 
     # videos: streamed (range requests passed through), not cached

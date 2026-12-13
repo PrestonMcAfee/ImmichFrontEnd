@@ -7,6 +7,8 @@
 //                              diary, "", position of the section's cover photo in items].
 //                              Photos and videos also have [5] file name, [6] 1 if the original
 //                              file is shown (small photos, GIFs) instead of Immich's preview.
+//                              d: an original PDF (its pages in Immich, shown once): [0] its first
+//                              page, [5] PDF file name, [7] path under /pdf/.
 //   data/<v>/s<k>.json         search shard for group k (read by worker.js)
 //   data/<v>/diaries.json      [[title, text], ...]
 // Every item has a position g in one sequence that runs forward in time: album i covers
@@ -119,7 +121,7 @@ async function itemAt(g) { const mi = albumOf(g); const a = await loadAlbum(mi);
 async function media(g, dir, photosOnly) {
   for (let k = 0; k < S.idx.total; k++) {
     const x = wrap(g + dir * k); const [, it] = await itemAt(x);
-    if (it && (it[1] === "p" || (!photosOnly && it[1] === "v"))) return x;
+    if (it && (it[1] === "p" || (!photosOnly && (it[1] === "v" || it[1] === "d")))) return x;
   }
   return g;
 }
@@ -145,10 +147,20 @@ async function show(g) {
   const [mi, it, album] = await itemAt(g);
   lit(true);
   const t0 = performance.now();
+  const pdfUrl = it[1] === "d" ? "pdf/" + it[7].split("/").map(encodeURIComponent).join("/") : "";
+  if (it[1] !== "d") { pd.classList.remove("doc"); $("docframe").removeAttribute("src"); }
   if (it[1] === "v") {
     pd.classList.add("video");
     vid.poster = "img/" + it[0]; vid.src = "video/" + it[0];
     vid.play().catch(() => {});
+  } else if (it[1] === "d") {
+    // an original PDF: the browser's own viewer on a computer; on a phone, which mostly cannot
+    // show a PDF inside a page, its first page and an Open PDF button
+    pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
+    pd.classList.add("doc");
+    img.src = "img/" + it[0];
+    $("docopen").href = pdfUrl;
+    if (document.body.classList.contains("desktop")) $("docframe").src = pdfUrl + "#view=FitH";
   } else {
     const src = (it[6] ? "orig/" : "img/") + it[0];
     const ok = await preload(src, 10000);
@@ -158,9 +170,9 @@ async function show(g) {
     img.src = src;
   }
   // Download: the original file, unless the photo shown is the original already
-  const dl = $("dlbtn"), showDl = it[1] === "v" || !it[6];
+  const dl = $("dlbtn"), showDl = it[1] !== "p" || !it[6];
   dl.classList.toggle("off", !showDl); $("dlmore").style.display = showDl ? "" : "none";
-  dl.href = "orig/" + it[0]; dl.setAttribute("download", it[5] || it[0]);
+  dl.href = it[1] === "d" ? pdfUrl : "orig/" + it[0]; dl.setAttribute("download", it[5] || it[0]);
   const secs = ((performance.now() - t0) / 1000).toFixed(2);
   S.cur = g; S.curItem = it;
   const albumChanged = mi !== S.curMi;
@@ -284,7 +296,7 @@ function buildNav(mi, album) {
 }
 function itemButton(m, it, j) {
   const g = m.off + j;
-  const b = btn(it[2], "bb" + (it[1] === "v" ? " vid" : ""), () => { autooff(); go(g); });
+  const b = btn(it[2], "bb" + (it[1] === "v" ? " vid" : it[1] === "d" ? " doc" : ""), () => { autooff(); go(g); });
   b.id = "e" + g; b.title = it[4] || "";
   return b;
 }

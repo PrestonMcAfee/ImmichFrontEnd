@@ -58,6 +58,7 @@ PREVIEW_SIZE = int(env("PREVIEW_SIZE", "1440") or 1440)   # Immich's preview siz
 WEB_TYPES = {"jpg", "jpeg", "png", "gif", "webp"}
 MAX_HEADING = 60                                          # longer first paragraphs are captions
 KEEP_VERSIONS = 3
+PDF_DIR = Path(env("PDF_DIR", "/pdfs"))                   # original PDFs (optional), see README
 SMART_PORT = int(env("SMART_PORT", "8000") or 8000)       # context search, for the web server
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -312,6 +313,38 @@ def describe(asset, generated):
     return desc, hidden, ("v" if asset["type"] == "VIDEO" else "p")
 
 
+def scan_pdfs():
+    """PDFs in PDF_DIR: stem (lower case) -> [(folder, path)], paths relative to PDF_DIR."""
+    out = {}
+    if not PDF_DIR.is_dir():
+        return out
+    for f in PDF_DIR.rglob("*"):
+        if f.is_file() and f.suffix.lower() == ".pdf":
+            rel = f.relative_to(PDF_DIR).as_posix()
+            folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
+            out.setdefault(f.stem.lower(), []).append((folder.lower(), rel))
+    return out
+
+
+def match_pdf_pages(pdfs, assets):
+    """Page images of the PDFs: asset id -> (PDF path, page number). A page is named
+    <pdf name>-p-<number>.<ext> and lives in the library folder that matches the PDF's folder in
+    PDF_DIR (Immich path .../Older/Julia/01-p-01.jpg <-> PDF_DIR/Older/Julia/01.pdf)."""
+    out = {}
+    for x in assets:
+        m = re.fullmatch(r"(.+)-p-(\d+)\.\w+", x.get("originalFileName") or "", re.I)
+        if not m or m[1].lower() not in pdfs:
+            continue
+        cands = pdfs[m[1].lower()]
+        adir = "/" + (x.get("originalPath") or "").rsplit("/", 1)[0].strip("/").lower()
+        fits = [(folder, rel) for folder, rel in cands if not folder or adir.endswith("/" + folder)]
+        if not fits and len(cands) == 1 and len(m[1]) >= 4:
+            fits = cands                       # a distinctive name, filed elsewhere
+        if fits:
+            out[x["id"]] = (max(fits, key=lambda fr: len(fr[0]))[1], int(m[2]))
+    return out
+
+
 def read_generated(path):
     out = {}
     if not path.exists():
@@ -376,6 +409,19 @@ def build(api):
             node["desc"] = desc or node["desc"]
             node["cover"] = al.get("albumThumbnailAssetId") or node["cover"]
 
+    # original PDFs: their page images in Immich are shown as the PDF itself
+    pdfs = scan_pdfs()
+    every = [x for node in tree.values() for x in node["main"] + [y for sec in node["sections"].values() for y in sec["assets"]]]
+    page_of = match_pdf_pages(pdfs, every)
+    if pdfs:
+        matched = {rel for rel, _ in page_of.values()}
+        allpdf = {rel for lst in pdfs.values() for _, rel in lst}
+        log(f"{len(allpdf)} PDFs in the pdfs folder, {len(matched)} matched to pages in Immich")
+        for rel in sorted(allpdf - matched)[:30]:
+            log(f"  no pages found in Immich for {rel}")
+        if len(allpdf - matched) > 30:
+            log(f"  ... and {len(allpdf - matched) - 30} more")
+
     keys = sorted(tree, key=lambda k: (group_key(k[0]), album_key(*k)))
     keys = [k for k in keys if tree[k]["main"] or any(s["assets"] for s in tree[k]["sections"].values())]
     groups = []
@@ -391,7 +437,10 @@ def build(api):
     # sub-album's cover photo (else its first photo).
     # Photo/video row: [id, "p" or "v", description, hidden tags, date, file name, 1 if the site
     # shows the original file instead of Immich's preview].
+    # PDF row (its pages in Immich, shown once as the original PDF): [id of its first page, "d",
+    # description, hidden tags, date, PDF file name, 0, path in the pdfs folder].
     month_items, month_meta = [], []
+    doc_first = {}                                       # PDF path -> asset id of its row
     for g, a in keys:
         node = tree[(g, a)]
         items, seen = [], set()
@@ -403,12 +452,27 @@ def build(api):
                 return sorted(assets, key=lambda x: natural(x.get("originalFileName") or ""))
             return sorted(assets, key=lambda x: (when(x) or "9999", natural(x.get("originalFileName") or "")))
 
+        docs = set()
+
         def add(assets):
             for x in order(assets):
                 if x["id"] in seen:
                     continue
                 seen.add(x["id"])
                 d, hidden, t = describe(x, generated)
+                pg = page_of.get(x["id"])
+                if pg:                                   # a page of an original PDF
+                    rel = pg[0]
+                    if rel in docs:
+                        continue                         # the PDF is listed once
+                    docs.add(rel)
+                    raw = clean(((x.get("exifInfo") or {}).get("description") or "").partition("##")[0])
+                    name = re.sub(r",?\s*page\s*\d+\s*$", "", raw, flags=re.I).strip()
+                    stem = rel.rsplit("/", 1)[-1][:-4].replace("_", " ")
+                    items.append([x["id"], "d", name or stem, ";".join(hidden), when(x)[:16],
+                                  rel.rsplit("/", 1)[-1], 0, rel])
+                    doc_first[rel] = doc_first.get(rel, x["id"])
+                    continue
                 items.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
                               x.get("originalFileName") or "", show_original(x)])
 
@@ -466,7 +530,7 @@ def build(api):
             if meta["y"] != g:
                 continue
             for j, it in enumerate(month_items[i]):
-                if it[1] in ("p", "v"):
+                if it[1] in ("p", "v", "d"):
                     rows.append((meta["off"] + j, it[0], it[1],
                                  (it[2] + "##" + it[3] + ";" + it[5]).lower()))
         rows.sort()
@@ -480,11 +544,14 @@ def build(api):
         for sname, sdesc in meta["secdesc"]:
             diaries.append([f"{title}: {sname}", sdesc])
     files["diaries.json"] = diaries
+    # every page of a shown PDF -> the id of the PDF's row (context search finds pages)
+    files["aliases.json"] = {aid: doc_first[rel] for aid, (rel, _) in page_of.items() if rel in doc_first}
     photos = sum(1 for items in month_items for it in items if it[1] == "p")
     videos = sum(1 for items in month_items for it in items if it[1] == "v")
+    docs_n = sum(1 for items in month_items for it in items if it[1] == "d")
     index = {"title": SITE_TITLE, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "version": version, "groups": groups, "months": months_index,
-             "total": total_items, "photos": photos, "videos": videos,
+             "total": total_items, "photos": photos, "videos": videos, "pdfs": docs_n,
              "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE],
              "random_exclude_albums": [i for i, m in enumerate(month_meta)
                                        if m["y"].lower() in RANDOM_EXCLUDE
@@ -499,7 +566,7 @@ def build(api):
     site.mkdir(parents=True, exist_ok=True)
     stamp = DATA_DIR / "last_digest"
     if stamp.exists() and stamp.read_text() == digest and serving_ok(site):
-        log(f"No changes ({photos} photos, {videos} videos in {len(month_meta)} albums).")
+        log(f"No changes ({photos} photos, {videos} videos, {docs_n} PDFs in {len(month_meta)} albums).")
         return
     vdir = site / version
     tmp = site / (version + ".tmp")
@@ -526,7 +593,7 @@ def build(api):
                   and re.fullmatch(r"\d{8}-\d{6}(\.tmp)?", p.name)), key=lambda p: p.stat().st_mtime)
     for p in old[:max(0, len(old) - (KEEP_VERSIONS - 1))]:
         shutil.rmtree(p, ignore_errors=True)
-    log(f"Wrote version {version}: {photos} photos, {videos} videos, {len(month_meta)} albums "
+    log(f"Wrote version {version}: {photos} photos, {videos} videos, {docs_n} PDFs, {len(month_meta)} albums "
         f"in {len(groups)} groups, {len(diaries)} diaries ({time.time() - started:.0f} s).")
 
 
@@ -549,6 +616,13 @@ def load_published():
             for g, i in zip(sh["g"], sh["id"]):
                 if i not in out or g < out[i]:
                     out[i] = g
+        try:                                    # pages of a shown PDF lead to the PDF
+            al = json.loads((DATA_DIR / "site" / idx["version"] / "aliases.json").read_text(encoding="utf-8"))
+            for page, first in al.items():
+                if first in out:
+                    out.setdefault(page, out[first])
+        except (OSError, ValueError):
+            pass
         PUBLISHED = out
     except (OSError, ValueError, KeyError):
         pass

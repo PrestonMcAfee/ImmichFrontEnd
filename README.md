@@ -176,7 +176,24 @@ builder (Python, every INTERVAL_MINUTES)          web (nginx)
 * A new build writes a new version folder and then switches `index.json` to it; pages that are
   open keep working, and nothing is rewritten when Immich has not changed.
 
-## Visit log
+## Original PDFs (optional)
+
+Immich cannot store PDFs, but it can store their pages as images. If you keep those pages in
+Immich, named `<pdf name>-p-<page>.<ext>` (`01-p-01.jpg`, `01-p-02.jpg`, ...), and put the original
+PDFs in the `pdfs` folder next to `docker-compose.yml`, in the same folders as in the Immich
+library (`pdfs/Older/Julia/01.pdf` for pages in `.../Older/Julia/`), the site shows each PDF in
+place of its pages: one entry, marked 📄, wherever the pages are in your albums. Immich still
+decides where it appears and what it is called (the pages' description, without ", page N").
+
+* On a computer the PDF opens in the photo space in the browser's own viewer; on a phone, the
+  first page with an Open PDF button. ⤓ downloads the PDF.
+* Slideshows and random photos skip PDFs. Find and context search still reach them (a match on
+  any page goes to its PDF).
+* The build log lists PDFs in the folder that matched no pages in Immich.
+* To copy only the PDFs out of an existing folder tree, keeping its folders:
+  `rsync -av --include='*/' --include='*.pdf' --exclude='*' --prune-empty-dirs SOURCE/ pdfs/`
+
+
 
 `logs/visits-YYYY-MM.log` (one file a month, next to `data/`) has a line for each page load,
 photo or video opened, download (`/orig/`) and context search (`/smart?q=`), starting with the
