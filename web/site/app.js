@@ -68,7 +68,9 @@ async function start() {
   worker = new Worker("worker.js");
   worker.onmessage = e => { const f = pending.get(e.data.rid); if (f) { pending.delete(e.data.rid); f(e.data.r); } };
   const excluded = [];
-  S.months.forEach((m, i) => { if (idx.random_exclude.includes(idx.groups.indexOf(m.y))) excluded.push([m.off, m.off + m.n]); });
+  // groups and albums left out of random picks (RANDOM_EXCLUDE); older data lists only groups
+  const exAlbums = idx.random_exclude_albums || S.months.map((m, i) => i).filter(i => idx.random_exclude.includes(idx.groups.indexOf(S.months[i].y)));
+  exAlbums.forEach(i => excluded.push([S.months[i].off, S.months[i].off + S.months[i].n]));
   const searchReady = ask({ op: "init", base: S.base, shards: idx.groups.map((g, k) => "s" + k + ".json"), excluded });
 
   S.lw = Math.round(Math.max(18, 30 * window.innerHeight / window.innerWidth));

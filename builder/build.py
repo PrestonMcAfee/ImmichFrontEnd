@@ -51,7 +51,8 @@ SITE_TITLE = env("SITE_TITLE", "Photo Albums")
 INCLUDE_SHARED = env("INCLUDE_SHARED", "false").lower() in ("1", "true", "yes", "on")
 UNFILED_GROUP = env("UNFILED_GROUP", "Albums")
 GROUP_ORDER = [g.strip() for g in env("GROUP_ORDER").split(",") if g.strip()]
-RANDOM_EXCLUDE = {g.strip().lower() for g in env("RANDOM_EXCLUDE").split(",") if g.strip()}
+# groups ("Other") or single albums ("Older/Journals") left out of random picks
+RANDOM_EXCLUDE = {re.sub(r"\s*/\s*", "/", g.strip()).lower() for g in env("RANDOM_EXCLUDE").split(",") if g.strip()}
 INTERVAL = float(env("INTERVAL_MINUTES", "60") or 60)
 PREVIEW_SIZE = int(env("PREVIEW_SIZE", "1440") or 1440)   # Immich's preview size (long side)
 WEB_TYPES = {"jpg", "jpeg", "png", "gif", "webp"}
@@ -484,10 +485,15 @@ def build(api):
     index = {"title": SITE_TITLE, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "version": version, "groups": groups, "months": months_index,
              "total": total_items, "photos": photos, "videos": videos,
-             "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE]}
+             "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE],
+             "random_exclude_albums": [i for i, m in enumerate(month_meta)
+                                       if m["y"].lower() in RANDOM_EXCLUDE
+                                       or f"{m['y']}/{m['m']}".lower() in RANDOM_EXCLUDE
+                                       or f"{m['y']}/{m['label']}".lower() in RANDOM_EXCLUDE]}
 
     # Write only when something changed.
-    digest = hashlib.sha256(json.dumps([index["title"], index["groups"], months_index, files],
+    digest = hashlib.sha256(json.dumps([index["title"], index["groups"], index["random_exclude_albums"],
+                                        months_index, files],
                                        sort_keys=True).encode()).hexdigest()
     site = DATA_DIR / "site"
     site.mkdir(parents=True, exist_ok=True)

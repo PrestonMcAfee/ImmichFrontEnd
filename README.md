@@ -139,7 +139,7 @@ Info/Help in More lists everything. In short:
 | `INCLUDE_SHARED` | false | Include albums shared with you |
 | `UNFILED_GROUP` | Albums | Group for one-level album names |
 | `GROUP_ORDER` | | Order of non-year groups, e.g. `Older,Other` |
-| `RANDOM_EXCLUDE` | | Groups left out of random slideshows, e.g. `Other` |
+| `RANDOM_EXCLUDE` | | Groups or single albums left out of random slideshows and random photos, e.g. `Other, Older/Journals` (search and sequential play still include them) |
 | `INTERVAL_MINUTES` | 60 | How often the builder re-reads Immich |
 | `WEB_PORT` | 8080 | Port on this machine |
 | `IMMICH_NETWORK` | immich_default | Immich's Docker network |
