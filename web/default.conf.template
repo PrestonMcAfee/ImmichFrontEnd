@@ -16,6 +16,18 @@ map $aid $asset_ok {
     include /data/allowed.map;
 }
 
+# Context searches make Immich's machine learning work, so they are rate limited: 2 a second
+# per visitor (a person reads the results before searching again), 10 a second for the whole
+# site. Behind Cloudflare every request comes from Cloudflare, so the visitor is the address it
+# passes in CF-Connecting-IP; without that header, the connecting address.
+map $http_cf_connecting_ip $smart_client {
+    ""      $binary_remote_addr;
+    default $http_cf_connecting_ip;
+}
+limit_req_zone $smart_client zone=smart_visitor:10m rate=2r/s;
+limit_req_zone $server_name  zone=smart_site:1m    rate=10r/s;
+limit_req_status 429;
+
 server {
     listen 80;
     server_name _;
@@ -86,6 +98,8 @@ server {
     # published photos. A variable in proxy_pass makes nginx look the builder up when asked,
     # so nginx starts even if the builder is not running yet.
     location = /smart {
+        limit_req zone=smart_visitor burst=4 nodelay;
+        limit_req zone=smart_site burst=10 nodelay;
         proxy_pass ${SMART_URL}/smart$is_args$args;
         proxy_read_timeout 90s;
         add_header Cache-Control "no-store";

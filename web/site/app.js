@@ -374,6 +374,7 @@ async function smartList(q) {
   if (smartCache.has(q)) return smartCache.get(q);
   const r = await fetch("smart?q=" + encodeURIComponent(q));
   const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw new Error("too many searches at once; try again in a moment");
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
   if (smartCache.size > 20) smartCache.clear();
   smartCache.set(q, j.g || []);

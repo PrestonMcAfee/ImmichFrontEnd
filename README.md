@@ -143,6 +143,9 @@ builder (Python, every INTERVAL_MINUTES)          web (nginx)
 * Context search needs Immich and the API key, so the browser cannot ask Immich itself. The web
   server passes `/smart?q=` to the builder, which asks Immich and returns only published photos,
   as positions in the site, best match first. Unpublished photos and the key stay on the server.
+  Context searches are rate limited, as each one makes Immich's machine learning work: 2 a second
+  per visitor (with a burst of 4) and 10 a second for the whole site; more get "too many
+  searches" (HTTP 429). Behind Cloudflare the visitor is the address in CF-Connecting-IP.
 * A new build writes a new version folder and then switches `index.json` to it; pages that are
   open keep working, and nothing is rewritten when Immich has not changed.
 
