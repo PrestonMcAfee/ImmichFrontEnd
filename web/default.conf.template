@@ -28,11 +28,37 @@ limit_req_zone $smart_client zone=smart_visitor:10m rate=2r/s;
 limit_req_zone $server_name  zone=smart_site:1m    rate=10r/s;
 limit_req_status 429;
 
+# Visit log: one line per page load, photo or video opened, download and context search, by the
+# visitor's real address (CF-Connecting-IP behind Cloudflare), in logs/visits-YYYY-MM.log.
+# Everything (thumbnails and data too) still goes to Docker's log:  docker compose logs web
+map $http_cf_connecting_ip $visitor {
+    ""      $remote_addr;
+    default $http_cf_connecting_ip;
+}
+map $uri $visit {
+    default      0;
+    /            1;
+    /index.html  1;
+    ~^/img/      1;
+    ~^/orig/     1;
+    ~^/video/    1;
+    /smart       1;
+}
+map $time_iso8601 $log_month {
+    "~^(?<ym>\d{4}-\d{2})" $ym;
+    default                 unknown;
+}
+log_format visits '$visitor [$time_local] "$request" $status $body_bytes_sent '
+                  '"$http_referer" "$http_user_agent"';
+
 server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
+
+    access_log /var/log/visits/visits-$log_month.log visits if=$visit;
+    access_log /var/log/nginx/access.log visits;
 
     gzip on;
     gzip_comp_level 6;

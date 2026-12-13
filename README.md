@@ -117,6 +117,7 @@ Info/Help in More lists everything. In short:
 | `INTERVAL_MINUTES` | 60 | How often the builder re-reads Immich |
 | `WEB_PORT` | 8080 | Port on this machine |
 | `IMMICH_NETWORK` | immich_default | Immich's Docker network |
+| `TZ` | UTC | Time zone for log times, e.g. `America/Los_Angeles` |
 | `CACHE_SIZE` | 10g | Disk for cached thumbnails and previews |
 | `PREVIEW_SIZE` | 1440 | Immich's preview size (Administration > Settings > Image); photos no larger, and GIFs, are shown as the original file |
 
@@ -148,6 +149,16 @@ builder (Python, every INTERVAL_MINUTES)          web (nginx)
   searches" (HTTP 429). Behind Cloudflare the visitor is the address in CF-Connecting-IP.
 * A new build writes a new version folder and then switches `index.json` to it; pages that are
   open keep working, and nothing is rewritten when Immich has not changed.
+
+## Visit log
+
+`logs/visits-YYYY-MM.log` (one file a month, next to `data/`) has a line for each page load,
+photo or video opened, download (`/orig/`) and context search (`/smart?q=`), starting with the
+visitor's address: behind Cloudflare the real one (CF-Connecting-IP), not Cloudflare's. Photos
+appear by their Immich id; `http://<site>/?id=<id>` opens one. The site loads the next photo
+ahead, so a photo line may be one the visitor was about to see. Searches typed in word mode run
+in the browser and are not logged. Set `TZ` in `.env` (e.g. `America/Los_Angeles`) for local
+times. Every request, thumbnails included, is in `docker compose logs web`, capped at 30 MB.
 
 ## Troubleshooting
 

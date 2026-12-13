@@ -18,10 +18,15 @@ services:
     env_file: .env
     volumes:
       - ./data:/data:ro
+      - ./logs:/var/log/visits
       - cache:/var/cache/nginx/immich
     ports:
       - "${WEB_PORT:-8080}:80"
     restart: unless-stopped
+    logging:                      # Docker's own log of every request: keep it to 3 x 10 MB
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [immich]
 
 volumes:
