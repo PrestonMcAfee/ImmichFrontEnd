@@ -1,15 +1,40 @@
 # Immich Front End
 
-A fast, read-only website for browsing one Immich user's albums: a menu of groups and albums, a
-photo viewer, search with `&&` and `||`, slideshows (random, sequential, or over a search),
-a 12-photo history, voice, album diaries and deep links. It is based on a personal website 
-the author developed over twenty years with vanilla python, javascript and CSS. No PHP and no 
-database: a small Python builder turns your albums into static files, and nginx serves them and 
-fetches pictures from Immich.
+A fast, read-only website for browsing Immich albums.  It is based on a private website I developed over the past 27 years, which grouped photos and videos into year folders with month subfolders, and some other folders.  It offers easy navigation, both literal and contextual search, flexible slideshows, and voice reading.  It is quite light-weight as immich does all the heavy lifting.  Claude wrote the code.
 
-Immich is only read, never changed and API access doesn't require write capability. Login 
-and access control are left to whatever sits in front of the site (a Cloudflare worker 
-or Access, an nginx reverse proxy with auth, a VPN).
+It only shows albums.  I use immich to upload photos but only add the better ones to albums.  ImmichFrontEnd expects albums to be organized in two levels: Year / Month, Travel / Mexico, Events / Wedding.  Direct navigation works by first selecting a top level (in my case, mostly years):
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-23-33" src="https://github.com/user-attachments/assets/03cbc6ba-00a7-499e-a6a9-750edb7c9ab3" />
+
+and then the second level:
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-26-29" src="https://github.com/user-attachments/assets/9d1f1ae8-9b8f-4911-8728-7eacb56000e2" />
+
+which takes you to that album, and shows the featured photo immediately.  The program supports a third level of organization, e.g. 2026 / April / Snorkeling, and the third level is a folder inside the second level, and these folders can be opened or closed.  This allows, for example, months with a very large number of entities to be readily navigable.  The text is the description, if available, and date, time and people if not.  Here is an example of an open folder (video content is distinguished by a triangle, menus by a circle):
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-31-08" src="https://github.com/user-attachments/assets/7c3e7715-c8cd-40f7-b5c1-989fa41e5a87" />
+
+Natively search is text-based and supports conjuctions (&&) and disjunctions (||), so that one can search travel&&june or kristin||kristen.  Immich's fantastic contextual search is also supported.  There is a menu of selections:
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-26-54" src="https://github.com/user-attachments/assets/4059d937-ed6e-4b19-8443-31c81e5f6e56" />
+
+to reach it.  This menu also supports other functionality, including a history showing the last 12 photos examined: 
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-27-06" src="https://github.com/user-attachments/assets/e5eed4ff-c1c3-42a5-9959-76a29731247c" />
+
+and information about how to use the site.  In particular, this menu enables voice reading of descriptions, showing more information about the photo at the bottom of the photo, jumping to the top or bottom of the month, random or sequential slideshows, diaries (the folder description from immich, if available), sharing a link to a specific photo or video (which is copied to the clipboard for pasting), and the ability to widen or narrow the left navigational panel.  The information screen gives further details.
+
+<img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-27-53" src="https://github.com/user-attachments/assets/5cfe7c67-c520-45da-b8b1-67113fcb4772" />
+
+The slideshow functionality is especially nuanced.  One can get a random picture by searching an empty description, and produce a timed slideshow (timing in the More menu) by searching rndm or r:.  But searching r:kristin produces a slideshow of photos that have kristin in the description or in the people database from immich.  
+
+All of the functionality is available on a mobile site.  There is only one code base; the mobile form loads whenever the screen is taller than it is wide, and otherwise the desktop mode loads.
+
+<img width="656" height="1288" alt="Screenshot From 2026-12-13 10-16-41" src="https://github.com/user-attachments/assets/18c47354-6c7e-4b8e-b8dc-c34cf1a5f51d" />
+
+This site was originally developed with vanilla, hand-coded html, javascript and css and increased in complexity most years.  Eventually I learned python and started using it to do things like extract the exif metadata for locations.  I had a Rube Goldberg method of adding faces -- copy the site to a Windows computer and run Tag That Photo (Windows only) and write the people into the metadata on it, then port the photos back, extract the faces from the metadata, and add them to the photo descriptions.  Using immich makes handling photos and videos much easier, plus immich's contextual search works very well.  (I had created AI search by using AI to produce a list of tags for each photo, with searchable tags, but with 50K photos and 30-50 tags per photo, search was too slow to be useful most of the time.)
+
+You should implement whatever security you are comfortable with.  I use password protection through cloudflare and cloudflare tunnels, but you might use nginx or tailscale.  But an added plus: you can use a read-only API from immich, so that a relative can't inadvertently wreck your immich.
 
 ## Quick start
 
