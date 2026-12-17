@@ -53,6 +53,9 @@ UNFILED_GROUP = env("UNFILED_GROUP", "Albums")
 GROUP_ORDER = [g.strip() for g in env("GROUP_ORDER").split(",") if g.strip()]
 # groups ("Other") or single albums ("Older/Journals") left out of random picks
 RANDOM_EXCLUDE = {re.sub(r"\s*/\s*", "/", g.strip()).lower() for g in env("RANDOM_EXCLUDE").split(",") if g.strip()}
+# albums ("group/album") whose sections go by album name instead of by date (for scans and
+# other photos whose dates are wrong or missing)
+SECTIONS_BY_NAME = {re.sub(r"\s*/\s*", "/", g.strip()).lower() for g in env("SECTIONS_BY_NAME").split(",") if g.strip()}
 INTERVAL = float(env("INTERVAL_MINUTES", "60") or 60)
 PREVIEW_SIZE = int(env("PREVIEW_SIZE", "1440") or 1440)   # Immich's preview size (long side)
 WEB_TYPES = {"jpg", "jpeg", "png", "gif", "webp"}
@@ -480,9 +483,14 @@ def build(api):
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
         items += rows_for([x for x in node["main"] if x["id"] not in in_sections])
-        secs = sorted(node["sections"].items(),
-                      key=lambda kv: (min((when(x) for x in kv[1]["assets"] if when(x)), default="9999"),
-                                      natural(kv[0])))
+        by_name = (f"{g}/{a}".lower() in SECTIONS_BY_NAME or
+                   (is_year(g) and a in MONTHS and f"{g}/{LONG[MONTHS.index(a)]}".lower() in SECTIONS_BY_NAME))
+        if by_name:      # sections in album-name order, e.g. "01 Barcelona", "02 Australia"
+            secs = sorted(node["sections"].items(), key=lambda kv: natural(kv[0]))
+        else:            # sections by their earliest photo, then by album name
+            secs = sorted(node["sections"].items(),
+                          key=lambda kv: (min((when(x) for x in kv[1]["assets"] if when(x)), default="9999"),
+                                          natural(kv[0])))
         # A section needs at least two entries: one with a single entry (a PDF, a lone photo)
         # gets no heading, and its entry joins the album's own list, after the album's photos.
         singles, blocks = [], []
@@ -498,6 +506,8 @@ def build(api):
                 heading, diary = paras[0], paras[1:]
             else:
                 heading, diary = name.replace("_", " "), paras
+                if by_name:                      # a number that only sets the order is not shown
+                    heading = re.sub(r"^\d+[\s._-]+", "", heading) or heading
             blocks.append((heading, diary, rows, sec["cover"]))
         items += singles
         for heading, diary, rows, cover in blocks:

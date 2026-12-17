@@ -127,6 +127,7 @@ class Site:
         env = dict(os.environ, IMMICH_URL=self.immich, IMMICH_API_KEY="testkey",
                    DATA_DIR=str(self.tmp / "data"), PDF_DIR=str(self.tmp / "pdfs"),
                    SITE_TITLE="Test Family Photos", RANDOM_EXCLUDE="Travel", INTERVAL_MINUTES="600",
+                   SECTIONS_BY_NAME="Travel / Scans",
                    SMART_PORT=str(self.smart_port), TZ="UTC", GROUP_ORDER="", INCLUDE_SHARED="false")
         self.log = open(self.tmp / "builder.out", "w")
         self.procs.append(subprocess.Popen([sys.executable, str(REPO / "builder/build.py")], env=env,
@@ -162,9 +163,10 @@ def data_checks(s):
     idx = json.loads((s.tmp / "data/site/index.json").read_text())
     check(idx["groups"] == ["2025", "2024", "Travel"], "groups: years newest first, then others", idx["groups"])
     check([(m["y"], m["label"]) for m in idx["months"]] ==
-          [("2025", "February"), ("2025", "January"), ("2024", "December"), ("Travel", "Italy")],
+          [("2025", "February"), ("2025", "January"), ("2024", "December"), ("Travel", "Italy"),
+           ("Travel", "Scans")],
           "albums in menu order; '2025-01 (Jan)' and '2025/Feb' both read", idx["months"])
-    check((idx["photos"], idx["videos"], idx["pdfs"]) == (37, 1, 1), "counts: 37 photos, 1 video, 1 PDF",
+    check((idx["photos"], idx["videos"], idx["pdfs"]) == (43, 1, 1), "counts: 43 photos, 1 video, 1 PDF",
           (idx["photos"], idx["videos"], idx["pdfs"]))
     v = s.tmp / "data/site" / idx["version"]
     m = {(x["y"], x["m"]): json.loads((v / f"m{i}.json").read_text()) for i, x in enumerate(idx["months"])}
@@ -190,6 +192,11 @@ def data_checks(s):
     check("long caption" in hike[3], "long first paragraph: name is the heading, text goes to the diary")
     beach = next(it for it in feb if it[1] == "s" and it[2] == "Beach Day")
     check(feb[beach[5]][2] == "Beach with dog 2", "section opens on the sub-album's cover")
+    scans = [it[2] for it in m[("Travel", "Scans")]["items"] if it[1] == "s"]
+    check(scans == ["First Trip", "Second Trip", "Tenth Trip, from the description"],
+          "SECTIONS_BY_NAME: sections by album name (2 before 10), order numbers not shown", scans)
+    dated = [it[2] for it in feb if it[1] == "s"]
+    check(dated == ["Beach Day", "Hike"], "other albums: sections by date", dated)
     italy = m[("Travel", "Italy")]["items"]
     check(not any(it[1] == "s" for it in italy), "one-entry sections get no heading")
     doc = [it for it in italy if it[1] == "d"]

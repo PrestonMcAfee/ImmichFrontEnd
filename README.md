@@ -80,7 +80,8 @@ Album names are split on `/` into up to three levels: **group / album / section*
 * Groups: years newest first, then the groups listed in `GROUP_ORDER`, then the rest A to Z.
 * Albums in a year: months newest first, then other albums A to Z. Other groups: A to Z.
 * Inside an album: its own photos and videos by date taken, then each section (sub-album) as a
-  heading followed by its photos, sections ordered by their earliest photo. A section's heading
+  heading followed by its photos, sections ordered by their earliest photo (or, for the albums
+  listed in `SECTIONS_BY_NAME`, by Immich album name: useful for scans, whose dates are wrong). A section's heading
   is the first paragraph of the sub-album's description when that is short (60 characters or
   less), else the sub-album's name; the rest of the description is shown with the album's
   diary. A section needs at least two entries: a sub-album with only one (typically a PDF) gets
@@ -154,6 +155,7 @@ Info/Help in More lists everything. In short:
 | `UNFILED_GROUP` | Albums | Group for one-level album names |
 | `GROUP_ORDER` | | Order of non-year groups, e.g. `Older,Other` |
 | `RANDOM_EXCLUDE` | | Groups or single albums left out of random slideshows and random photos, e.g. `Other, Older/Julia` (search, browsing and sequential play still include them) |
+| `SECTIONS_BY_NAME` | | Albums whose sections go in album-name order instead of date order, e.g. `Older/Journals`; a leading number (`01_`) in an album name then only sets the order |
 | `INTERVAL_MINUTES` | 60 | How often the builder re-reads Immich |
 | `WEB_PORT` | 8080 | Port on this machine |
 | `IMMICH_NETWORK` | immich_default | Immich's Docker network |

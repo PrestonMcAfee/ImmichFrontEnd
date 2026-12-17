@@ -106,6 +106,15 @@ def library():
     album("Travel/Italy/Lone", lone, "Lone Section")
     album("Travel/Italy/Guide", pages, "City Guide")
 
+    # Travel / Scans: scans with misleading dates; with SECTIONS_BY_NAME its sections go by name
+    late = [asset(f"Travel/Scans/a_{i}.jpg", "2024-01-01T10:00:00.000Z", f"Scan A {i}") for i in range(2)]
+    early = [asset(f"Travel/Scans/b_{i}.jpg", "2020-01-01T10:00:00.000Z", f"Scan B {i}") for i in range(2)]
+    tenth = [asset(f"Travel/Scans/c_{i}.jpg", "2019-01-01T10:00:00.000Z", f"Scan C {i}") for i in range(2)]
+    album("Travel/Scans", [])
+    album("Travel/Scans/01_First_Trip", late)
+    album("Travel/Scans/2_Second_Trip", early)
+    album("Travel/Scans/10_Tenth_Trip", tenth, "Tenth Trip, from the description")
+
     # someone else's album shared with us, and a photo in no album
     theirs = [asset("Other/theirs.jpg", "2025-03-01T10:00:00.000Z", "Shared by someone else")]
     album("Shared/Theirs", theirs, owner=OTHER)
