@@ -35,7 +35,8 @@ button, select, input { font: inherit; }
            text-overflow: ellipsis; white-space: nowrap; }
 #navg { flex: 1; overflow-y: auto; overflow-x: hidden; padding-right: .2vw; line-height: 1.35; }
 #navg .bb { font-size: .83em; display: block; width: 100%; text-align: left; background: transparent; color: #fff;
-            border: none; padding: .15vh .2vw; cursor: pointer; border-radius: 3px; }
+            border: none; padding: .15vh .2vw .15vh calc(.2vw + 1em); text-indent: -1em;
+            cursor: pointer; border-radius: 3px; }
 #navg .bb:hover { background: #333; }
 #navg .bb.vid { color: #9ff; }
 #navg .bb.cur { background: #fff; color: #c00; }
