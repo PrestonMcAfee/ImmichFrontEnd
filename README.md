@@ -22,7 +22,7 @@ to reach it.  This menu also supports other functionality, including a history s
 
 <img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-27-06" src="https://github.com/user-attachments/assets/e5eed4ff-c1c3-42a5-9959-76a29731247c" />
 
-and information about how to use the site.  In particular, this menu enables voice reading of descriptions, showing or hiding the information bar at the bottom of the photo (file name, album, date and tags), jumping to the top or bottom of the album's list, random or sequential slideshows and their speed, diaries (the album description from immich, if available), sharing a link to a specific photo or video (which is copied to the clipboard for pasting), downloading the original file, switching contextual search on or off, keeping only one section open at a time, and the ability to widen or narrow the left navigational panel.  The information screen gives further details.
+and information about how to use the site.  In particular, this menu enables voice reading of descriptions, showing or hiding the information bar at the bottom of the photo (file name, album, date and tags), jumping to the top or bottom of the album's list, random or sequential slideshows and their speed, diaries (the album description from immich, if available), a list of the people named in Immich with how many photos each appears in (Identified People), sharing a link to a specific photo or video (which is copied to the clipboard for pasting), downloading the original file, switching contextual search on or off, keeping only one section open at a time, and the ability to widen or narrow the left navigational panel.  The information screen gives further details.
 
 <img width="2166" height="1308" alt="Screenshot From 2026-12-13 09-27-53" src="https://github.com/user-attachments/assets/5cfe7c67-c520-45da-b8b1-67113fcb4772" />
 
@@ -63,7 +63,8 @@ thousands of photos; the first look at each album is a little slower while thumb
 * **IMMICH_API_KEY**: Immich > Account Settings > API Keys. If you give the key limited
   permissions, it needs to read your user, albums and assets, to view assets (thumbnails and
   video playback), to download them (the download button, and small photos shown as originals)
-  and to search (contextual search). It needs nothing that changes Immich. A build log line
+  and to search (contextual search), and to read people (Identified People). It needs nothing
+  that changes Immich. A build log line
   such as `HTTP 403` names the call that was refused.
 
 ## How albums become the menu
@@ -176,6 +177,7 @@ builder (Python, every INTERVAL_MINUTES)          web (nginx)
          data/site/<version>/m<i>.json  (albums)    /img/<id>         Immich preview  (cached)
          data/site/<version>/s<k>.json  (search)    /thumb/<id>       Immich thumbnail (cached)
          data/site/<version>/diaries.json           /video/<id>       Immich video stream
+         data/site/<version>/people.txt
          data/allowed.map  (published asset ids)    /orig/<id>        Immich original (download)
   answers /smart (context search)                   /pdf/...          pdfs folder
                                                     /smart?q=         to the builder

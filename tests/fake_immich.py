@@ -3,7 +3,7 @@
 
 Everything here is made up (people Alice and Bob, generic places, grey generated pictures). It
 answers only the calls ImmichFrontEnd makes, read-only:
-    GET  /api/users/me, /api/albums, /api/albums?shared=true, /api/albums/<id>
+    GET  /api/users/me, /api/albums, /api/albums?shared=true, /api/albums/<id>, /api/people
     POST /api/search/metadata, /api/search/smart
     GET  /api/assets/<id>/thumbnail?size=..., /api/assets/<id>/original, .../video/playback
 The API key must be "testkey".
@@ -164,6 +164,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, [a for a in ALBUMS.values() if a["ownerId"] == ME])
         if p.startswith("/api/albums?shared=true"):
             return self.send(200, [a for a in ALBUMS.values() if a["ownerId"] != ME])
+        m = re.match(r"/api/people\?withHidden=false&page=(\d+)&size=(\d+)", p)
+        if m:   # Carol has no photos; Dave is hidden; one face has no name; two per page
+            everyone = [{"name": "Alice", "isHidden": False}, {"name": "Bob", "isHidden": False},
+                        {"name": "Carol", "isHidden": False}, {"name": "Dave", "isHidden": True},
+                        {"name": "", "isHidden": False}]
+            page, size = int(m[1]), min(int(m[2]), 2)
+            return self.send(200, {"people": everyone[(page - 1) * size: page * size],
+                                   "hasNextPage": page * size < len(everyone), "total": len(everyone)})
         m = re.match(r"/api/albums/([0-9a-f-]+)", p)
         if m and m[1] in ALBUMS:
             return self.send(200, dict(ALBUMS[m[1]], assets=[ASSETS[i] for i in MEMBERS[m[1]]]))

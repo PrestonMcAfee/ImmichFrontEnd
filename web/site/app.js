@@ -62,6 +62,7 @@ async function start() {
     return;
   }
   S.idx = idx; S.months = idx.months; S.base = "data/" + idx.version + "/";
+  $("peoplebtn").style.display = idx.people ? "" : "none";
   S.byOff = S.months.map((m, i) => i).sort((a, b) => S.months[a].off - S.months[b].off);
   document.title = idx.title; $("title").textContent = idx.title; fitTitle();
   $("stats").textContent = `There are ${idx.photos} photos and ${idx.videos} videos in ${S.months.length} albums.`;
@@ -555,6 +556,7 @@ const ACTIONS = {
   },
   diary: () => showDiary(),
   diaries: () => showDiaries(),
+  people: () => { toggle("more", false); window.open(S.base + "people.txt", "_blank"); },
   share: () => { share(); toggle("more", false); },
   download: () => { toggle("more", false); if (!$("dlbtn").classList.contains("off")) $("dlbtn").click(); },
   narrow: () => { if (S.lw > 10) { S.lw--; setLeft(); } },

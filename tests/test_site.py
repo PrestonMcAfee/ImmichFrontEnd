@@ -300,6 +300,24 @@ def browser_checks(s, idx, m):
         p.keyboard.press("Enter")
         p.wait_for_function("$('picname').textContent.includes('match')")
         check(p.inner_text("#picname").startswith("5 photos"), "w: counts", p.inner_text("#picname"))
+        wc = {}
+        for who in ("Alice", "Bob"):
+            p.fill("#searchbox", "w:" + who)
+            p.keyboard.press("Enter")
+            p.wait_for_function(f"$('picname').textContent.toLowerCase().includes('match {who.lower()}')")
+            wc[who] = int(p.inner_text("#picname").split()[0])
+        people = p.evaluate("fetch(S.base + 'people.txt').then(r => r.text())")
+        rows = [l.split() for l in people.splitlines()[4:] if l.strip()]
+        want = sorted([[w, str(n)] for w, n in wc.items()] + [["Carol", "0"]], key=lambda r: -int(r[1]))
+        check(people.startswith("Identified people (3)") and rows == want,
+              "people.txt: named, visible people with their w: counts, most first", rows)
+        ctype = p.evaluate("fetch(S.base + 'people.txt').then(r => r.headers.get('content-type'))")
+        check("utf-8" in (ctype or "").lower(), "people.txt is sent as UTF-8 text", ctype)
+        p.evaluate("toggle('more', true)")
+        with ctx.expect_page() as tab:
+            p.click("#peoplebtn")
+        check(tab.value.url.endswith("/people.txt"), "Identified People (More) opens people.txt", tab.value.url)
+        tab.value.close()
         pool = ev("""(async () => { const l = await ask({op: 'list', q: ''}); const out = [];
                      for (const g of l) { const [mi, it] = await itemAt(g); out.push([S.months[mi].y, it[1]]); }
                      return out; })()""")

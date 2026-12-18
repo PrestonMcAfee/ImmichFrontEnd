@@ -16,6 +16,7 @@ Output, under DATA_DIR (default /data):
     site/<version>/m<i>.json    one file per album (menu position i): diary text and items
     site/<version>/s<k>.json    search shard for group k (all its photos and videos)
     site/<version>/diaries.json every album description, newest first
+    site/<version>/people.txt   each person named in Immich, with how many photos  w:name  finds
     allowed.map                 asset ids the web server may fetch from Immich
     build.log                   the report of the most recent run
 Optional input:
@@ -91,6 +92,9 @@ JUNK_DESC = [r"^OLYMPUS DIGITAL CAMERA", r"^SONY DSC", r"^DCIM", r"^This video i
              r"Google Chrome$", r"^(untitled|default|image)$"]
 
 
+SEEN_PEOPLE = set()   # names met on assets: the people list if Immich's cannot be read
+
+
 # ----------------------------------------------------------------------------- log
 class Log:
     def __init__(self):
@@ -129,6 +133,19 @@ class Immich:
 
     def me(self):
         return self.call("GET", "/api/users/me")
+
+    def people(self):
+        """Names of the named, visible people in Immich's People page."""
+        names, page = [], 1
+        while True:
+            r = self.call("GET", f"/api/people?withHidden=false&page={page}&size=500") or {}
+            for p in r.get("people") or []:
+                n = clean(p.get("name"))
+                if n and not p.get("isHidden") and n not in names:
+                    names.append(n)
+            if not r.get("hasNextPage") or not r.get("people"):
+                return names
+            page += 1
 
     def albums(self, include_shared):
         out = {a["id"]: a for a in self.call("GET", "/api/albums") or []}
@@ -280,6 +297,7 @@ def describe(asset, generated):
         n = clean(p.get("name"))
         if n and not p.get("isHidden") and n not in people:
             people.append(n)
+            SEEN_PEOPLE.add(n)
     for t in asset.get("tags") or []:
         v = clean(t.get("value") or t.get("name"))
         if v:
@@ -375,6 +393,7 @@ def motion_halves(assets):
 # ----------------------------------------------------------------------------- build
 def build(api):
     started = time.time()
+    SEEN_PEOPLE.clear()
     me = api.me()
     log(f"Immich user: {me.get('name') or me.get('email')} ({me['id']})")
     albums = api.albums(INCLUDE_SHARED)
@@ -552,6 +571,25 @@ def build(api):
         rows.sort()
         files[f"s{k}.json"] = {"g": [r[0] for r in rows], "id": [r[1] for r in rows],
                                "t": "".join(r[2] for r in rows), "x": [r[3] for r in rows]}
+    # people.txt: each named person in Immich with the number of photos  w:<name>  finds
+    # (description, tags or file name containing the name, capitals ignored), most first
+    try:
+        names = api.people()
+    except RuntimeError as e:
+        log(f"  could not read Immich's people ({e}); using the names found on photos")
+        names = sorted(SEEN_PEOPLE)
+    texts = [(it[2] + "##" + it[3] + ";" + it[5]).lower()
+             for items in month_items for it in items if it[1] == "p"]
+    counts = sorted(((sum(1 for x in texts if n.lower() in x), n) for n in names),
+                    key=lambda c: (-c[0], c[1].lower()))
+    text_files = {}
+    if counts:
+        wn = max(len(n) for _, n in counts)
+        text_files["people.txt"] = (
+            f"Identified people ({len(counts)})\n\n"
+            "The number of photos the search  w:name  finds for each person named in Immich:\n"
+            "photos whose description, tags or file name contain the name.\n\n"
+            + "".join(f"{n:<{wn}}  {c:>6}\n" for c, n in counts))
     diaries = []
     for meta in month_meta:
         title = meta["label"] if not is_year(meta["y"]) else f"{meta['label']} {meta['y']}"
@@ -567,7 +605,7 @@ def build(api):
     docs_n = sum(1 for items in month_items for it in items if it[1] == "d")
     index = {"title": SITE_TITLE, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "version": version, "groups": groups, "months": months_index,
-             "total": total_items, "photos": photos, "videos": videos, "pdfs": docs_n,
+             "total": total_items, "photos": photos, "people": len(counts), "videos": videos, "pdfs": docs_n,
              "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE],
              "random_exclude_albums": [i for i, m in enumerate(month_meta)
                                        if m["y"].lower() in RANDOM_EXCLUDE
@@ -576,7 +614,7 @@ def build(api):
 
     # Write only when something changed.
     digest = hashlib.sha256(json.dumps([index["title"], index["groups"], index["random_exclude_albums"],
-                                        months_index, files],
+                                        months_index, files, text_files],
                                        sort_keys=True).encode()).hexdigest()
     site = DATA_DIR / "site"
     site.mkdir(parents=True, exist_ok=True)
@@ -594,6 +632,8 @@ def build(api):
     for name, data in files.items():
         (tmp / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")),
                                 encoding="utf-8")
+    for name, text in text_files.items():
+        (tmp / name).write_text(text, encoding="utf-8")
     os.replace(tmp, vdir)
     ids = sorted({it[0] for items in month_items for it in items if it[0]})
     amap = DATA_DIR / "allowed.map.tmp"
