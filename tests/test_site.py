@@ -347,8 +347,13 @@ def browser_checks(s, idx, m):
         p.wait_for_function("S.curItem && S.curItem[5] === 'small.jpg'")
         check("/orig/" in ev("img.src") and not p.is_visible("#dlbtn"), "small photo: original shown, no download button")
         check(p.inner_text("#tagspan").startswith("small.jpg"), "info bar starts with the file name")
+        p.wait_for_function("img.complete && $('imgback').offsetWidth > 0")
+        bk = ev("""(() => { const b = $('imgback').getBoundingClientRect(), k = Math.min(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight);
+                   return [Math.round(b.width), Math.round(b.height), Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k)]; })()""")
+        check(bk[:2] == bk[2:], "original shown as it is: white backdrop exactly behind it (transparent GIFs)", bk)
         p.keyboard.press("ArrowLeft")
         p.wait_for_function("S.curItem && S.curItem[5] !== 'small.jpg'")
+        check(not p.is_visible("#imgback") or ev("S.curItem[6]"), "no backdrop behind a preview")
         if ev("S.curItem[1]") == "p" and not ev("S.curItem[6]"):
             with p.expect_download() as d:
                 p.click("#dlbtn")

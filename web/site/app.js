@@ -129,6 +129,16 @@ async function media(g, dir, photosOnly) {
 
 // ----------------------------------------------------------------------------- showing
 const img = $("imgdisplay"), vid = $("viddisplay"), pd = $("photodiv");
+// the white backdrop covers exactly the picture as drawn (contained, top left in the img box)
+function fitBack() {
+  const b = $("imgback"), nw = img.naturalWidth, nh = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
+  if (!img.complete || !nw || !nh || !bw || !bh) { b.style.width = b.style.height = "0"; return; }
+  const k = Math.min(bw / nw, bh / nh);
+  b.style.left = img.offsetLeft + "px"; b.style.top = img.offsetTop + "px";
+  b.style.width = Math.round(nw * k) + "px"; b.style.height = Math.round(nh * k) + "px";
+}
+img.addEventListener("load", fitBack);
+window.addEventListener("resize", fitBack);
 function lit(on) { $("findbtn").classList.toggle("lit", on || !!S.auto); }
 
 // go(g): show position g. If a change is underway, the newest request wins when it finishes.
@@ -168,7 +178,9 @@ async function show(g) {
     if (S.want !== null && S.want !== g) return;          // something newer was asked for
     if (!ok) { $("picname").textContent = "Could not load this photo within 10 seconds."; $("loadtime").textContent = "> 10 sec"; lit(false); }
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
+    pd.classList.toggle("orig", !!it[6]);
     img.src = src;
+    fitBack();
   }
   // Download: the original file, unless the photo shown is the original already
   const dl = $("dlbtn"), showDl = it[1] !== "p" || !it[6];
