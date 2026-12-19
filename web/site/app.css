@@ -59,6 +59,7 @@ button, select, input { font: inherit; }
 #imgdisplay, #viddisplay { position: absolute; inset: 0; width: 100%; height: 100%;
                             object-fit: contain; object-position: left top; }   /* not centred */
 #viddisplay { display: none; background: #000; }
+#imgdisplay.noup { object-fit: scale-down; }   /* a picture at full resolution is never enlarged */
 /* white behind an original shown as it is (GIF, PNG): a transparent background would otherwise be
    black, which hides black line drawings; sized to the picture by fitBack() */
 #imgback { display: none; position: absolute; background: #fff; }

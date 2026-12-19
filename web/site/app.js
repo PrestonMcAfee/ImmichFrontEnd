@@ -129,11 +129,16 @@ async function media(g, dir, photosOnly) {
 
 // ----------------------------------------------------------------------------- showing
 const img = $("imgdisplay"), vid = $("viddisplay"), pd = $("photodiv");
-// the white backdrop covers exactly the picture as drawn (contained, top left in the img box)
+// A picture is shrunk to fit but never enlarged past its own size when it is at full
+// resolution: an original, or a preview smaller than Immich's preview size (the photo itself
+// is that small). A full-size preview of a bigger photo still fills the space.
+// The white backdrop covers exactly the picture as drawn (top left in the img box).
 function fitBack() {
   const b = $("imgback"), nw = img.naturalWidth, nh = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
   if (!img.complete || !nw || !nh || !bw || !bh) { b.style.width = b.style.height = "0"; return; }
-  const k = Math.min(bw / nw, bh / nh);
+  const noup = pd.classList.contains("orig") || Math.max(nw, nh) < ((S.idx && S.idx.preview) || 1440);
+  img.classList.toggle("noup", noup);
+  const k = Math.min(bw / nw, bh / nh, noup ? 1 : Infinity);
   b.style.left = img.offsetLeft + "px"; b.style.top = img.offsetTop + "px";
   b.style.width = Math.round(nw * k) + "px"; b.style.height = Math.round(nh * k) + "px";
 }
@@ -168,7 +173,7 @@ async function show(g) {
     // an original PDF: the browser's own viewer on a computer; on a phone, which mostly cannot
     // show a PDF inside a page, its first page and an Open PDF button
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
-    pd.classList.add("doc");
+    pd.classList.add("doc"); pd.classList.remove("orig");
     img.src = "img/" + it[0];
     $("docopen").href = pdfUrl;
     if (document.body.classList.contains("desktop")) $("docframe").src = pdfUrl + "#view=FitH";
@@ -179,6 +184,7 @@ async function show(g) {
     if (!ok) { $("picname").textContent = "Could not load this photo within 10 seconds."; $("loadtime").textContent = "> 10 sec"; lit(false); }
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
     pd.classList.toggle("orig", !!it[6]);
+    img.classList.toggle("noup", !!it[6]);
     img.src = src;
     fitBack();
   }

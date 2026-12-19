@@ -348,9 +348,15 @@ def browser_checks(s, idx, m):
         check("/orig/" in ev("img.src") and not p.is_visible("#dlbtn"), "small photo: original shown, no download button")
         check(p.inner_text("#tagspan").startswith("small.jpg"), "info bar starts with the file name")
         p.wait_for_function("img.complete && $('imgback').offsetWidth > 0")
-        bk = ev("""(() => { const b = $('imgback').getBoundingClientRect(), k = Math.min(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight);
+        bk = ev("""(() => { const b = $('imgback').getBoundingClientRect(), k = Math.min(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight, 1);
                    return [Math.round(b.width), Math.round(b.height), Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k)]; })()""")
         check(bk[:2] == bk[2:], "original shown as it is: white backdrop exactly behind it (transparent GIFs)", bk)
+        p.set_viewport_size({"width": 2400, "height": 1600})
+        p.wait_for_timeout(300)
+        big = ev("[Math.round($('imgback').getBoundingClientRect().width), img.naturalWidth, img.clientWidth, getComputedStyle(img).objectFit]")
+        check(big[0] == big[1] and big[2] > big[1] and big[3] == "scale-down",
+              "small original on a big screen: shown at its own size, not enlarged", big)
+        p.set_viewport_size({"width": 1600, "height": 900})
         p.keyboard.press("ArrowLeft")
         p.wait_for_function("S.curItem && S.curItem[5] !== 'small.jpg'")
         check(not p.is_visible("#imgback") or ev("S.curItem[6]"), "no backdrop behind a preview")

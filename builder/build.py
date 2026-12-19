@@ -605,7 +605,7 @@ def build(api):
     docs_n = sum(1 for items in month_items for it in items if it[1] == "d")
     index = {"title": SITE_TITLE, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "version": version, "groups": groups, "months": months_index,
-             "total": total_items, "photos": photos, "people": len(counts), "videos": videos, "pdfs": docs_n,
+             "total": total_items, "photos": photos, "people": len(counts), "preview": PREVIEW_SIZE, "videos": videos, "pdfs": docs_n,
              "random_exclude": [k for k, g in enumerate(groups) if g.lower() in RANDOM_EXCLUDE],
              "random_exclude_albums": [i for i, m in enumerate(month_meta)
                                        if m["y"].lower() in RANDOM_EXCLUDE
