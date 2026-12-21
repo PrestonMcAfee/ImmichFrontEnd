@@ -85,7 +85,7 @@ def nginx_conf(tmp, immich_url, smart_url, port):
              ("/data/site/", f"{tmp}/data/site/"), ("/data/build.log", f"{tmp}/data/build.log"),
              ("/usr/share/nginx/html", str(REPO / "web/site")), ("/var/cache/nginx/immich", f"{tmp}/cache"),
              ("/var/log/visits/", f"{tmp}/visits/"), ("/var/log/nginx/access.log", f"{tmp}/access.log"),
-             ("alias /pdfs/;", f"alias {tmp}/pdfs/;"), ("listen 80;", f"listen 127.0.0.1:{port};")]
+             ("alias /pdfs/;", f"alias {tmp}/pdfs/;"), ("/custom/", f"{tmp}/custom/"), ("listen 80;", f"listen 127.0.0.1:{port};")]
     for name in ("default.conf", "immich_proxy.inc"):
         t = (REPO / "web" / f"{name}.template").read_text()
         for k, v in values.items():
@@ -225,6 +225,16 @@ def http_checks(s, idx, m):
               f"refuses {name}")
     st, ct, _ = get(s.url + "pdf/Travel/Italy/guide.pdf")
     check(st == 200 and ct.startswith("application/pdf"), "serves a PDF", (st, ct))
+    st, ct, body = get(s.url + "favicon")
+    check(st == 200 and "svg" in ct and body == (REPO / "web/site/favicon.svg").read_bytes(),
+          "no custom favicon: the site's own favicon.svg", (st, ct))
+    (s.tmp / "custom").mkdir(exist_ok=True)
+    (s.tmp / "custom/favicon.png").write_bytes(b"\x89PNG\r\n\x1a\n custom")
+    st, ct, body = get(s.url + "favicon")
+    st2, ct2, _ = get(s.url + "favicon.ico")
+    check(st == 200 and ct == "image/png" and body.endswith(b"custom") and ct2 == "image/png",
+          "custom/favicon.png replaces it (also at /favicon.ico)", (st, ct, ct2))
+    (s.tmp / "custom/favicon.png").unlink()
     check(get(s.url + "pdf/Travel/Italy/../../data/build.log")[0] == 404 and get(s.url + "pdf/x.txt")[0] == 404,
           "PDF route: no climbing out of the folder, only .pdf")
     st, _, body = get(s.url + "smart?q=beach%20dog", {"CF-Connecting-IP": "198.51.100.1"})

@@ -216,6 +216,14 @@ decides where it appears and what it is called (the pages' description, without 
   `rsync -av --include='*/' --include='*.pdf' --exclude='*' --prune-empty-dirs SOURCE/ pdfs/`
 * After adding PDFs, `docker compose restart builder` (or wait for the next build).
 
+## Your own favicon (optional)
+
+The tab icon is the site's `web/site/favicon.svg`. To use your own, put a file named
+`favicon.svg`, `favicon.png` or `favicon.ico` in a folder `custom/` next to `docker-compose.yml`
+(the first found, in that order, wins). `custom/` is not part of the repository, so `git pull`
+never touches it, and the web server reads it as it is: no rebuild or restart is needed. Remove the
+file to go back to the original. Browsers keep favicons a long time; a private window shows the change at once.
+
 ## Visit log
 
 `logs/visits-YYYY-MM.log` (one file a month, next to `data/`) has a line for each page load,

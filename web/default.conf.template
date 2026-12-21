@@ -72,6 +72,15 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # the tab icon: your own from the custom folder if there is one (svg, png or ico, first found),
+    # else the one that comes with the site
+    location ~ ^/favicon(\.ico)?$ {
+        root /;
+        try_files /custom/favicon.svg /custom/favicon.png /custom/favicon.ico
+                  /usr/share/nginx/html/favicon.svg =404;
+        add_header Cache-Control "max-age=3600";
+    }
+
     # data written by the builder; index.json changes, version folders never do
     location = /data/index.json {
         alias /data/site/index.json;

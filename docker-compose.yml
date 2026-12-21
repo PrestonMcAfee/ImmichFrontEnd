@@ -21,6 +21,7 @@ services:
       - ./data:/data:ro
       - ./logs:/var/log/visits
       - ./pdfs:/pdfs:ro
+      - ./custom:/custom:ro        # optional: your own favicon.svg, .png or .ico, see README
       - cache:/var/cache/nginx/immich
     ports:
       - "${WEB_PORT:-8080}:80"
