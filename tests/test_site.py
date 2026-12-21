@@ -182,6 +182,8 @@ def data_checks(s):
     nodesc = next(it for it in jan if it[5] == "IMG_005.jpg")
     check(nodesc[2] == "Springfield, IL", "no description: people and place", nodesc[2])
     check(next(it for it in jan if it[5] == "small.jpg")[6] == 1, "small photo shown as its original")
+    check("Boats/Riverboat" in next(it for it in jan if it[5] == "small.jpg")[3],
+          "Immich tags reach the hidden tags (search results have none; read tag by tag)")
     dec = m[("2024", "Dec")]["items"]
     secs = [it for it in dec if it[1] == "s"]
     check([it[2] for it in secs] == ["Holiday Party"], "section heading from the sub-album's description")

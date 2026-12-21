@@ -63,7 +63,7 @@ thousands of photos; the first look at each album is a little slower while thumb
 * **IMMICH_API_KEY**: Immich > Account Settings > API Keys. If you give the key limited
   permissions, it needs to read your user, albums and assets, to view assets (thumbnails and
   video playback), to download them (the download button, and small photos shown as originals)
-  and to search (contextual search), and to read people (Identified People). It needs nothing
+  and to search (contextual search), and to read people (Identified People) and tags. It needs nothing
   that changes Immich. A build log line
   such as `HTTP 403` names the call that was refused.
 

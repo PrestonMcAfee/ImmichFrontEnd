@@ -92,6 +92,7 @@ JUNK_DESC = [r"^OLYMPUS DIGITAL CAMERA", r"^SONY DSC", r"^DCIM", r"^This video i
              r"Google Chrome$", r"^(untitled|default|image)$"]
 
 
+TAGGED = {}           # asset id -> Immich tags (read each build: search results have none)
 SEEN_PEOPLE = set()   # names met on assets: the people list if Immich's cannot be read
 
 
@@ -153,6 +154,25 @@ class Immich:
             for a in self.call("GET", "/api/albums?shared=true") or []:
                 out.setdefault(a["id"], a)
         return list(out.values())
+
+    def tagged(self):
+        """{asset id: [tag values]}. Search results carry no tags, so ask, tag by tag, which
+        assets have it: one search per tag rather than one call per asset."""
+        out = {}
+        for t in self.call("GET", "/api/tags") or []:
+            v = clean(t.get("value") or t.get("name"))
+            page = 1
+            while v:
+                res = self.call("POST", "/api/search/metadata",
+                                {"tagIds": [t["id"]], "page": page, "size": 1000})
+                block = (res or {}).get("assets", {})
+                for a in block.get("items", []):
+                    if v not in out.setdefault(a["id"], []):
+                        out[a["id"]].append(v)
+                if not block.get("nextPage"):
+                    break
+                page = int(block["nextPage"])
+        return out
 
     def album_assets(self, album):
         items, page = [], 1
@@ -302,6 +322,7 @@ def describe(asset, generated):
         v = clean(t.get("value") or t.get("name"))
         if v:
             tags.append(v)
+    tags += TAGGED.get(asset.get("id"), [])
     where = place(ex)
     w = when(asset)
     gdesc, gtags = generated.get(asset["id"], ("", []))
@@ -401,6 +422,13 @@ def build(api):
         albums = [a for a in albums if a.get("ownerId", me["id"]) == me["id"]]
     log(f"{len(albums)} albums ({'including' if INCLUDE_SHARED else 'not including'} "
         f"albums shared with you)")
+    TAGGED.clear()
+    try:
+        TAGGED.update(api.tagged())
+        if TAGGED:
+            log(f"{len(TAGGED)} assets have Immich tags")
+    except RuntimeError as e:
+        log(f"  could not read Immich's tags ({e}); photos are published without them")
     generated = read_generated(DATA_DIR / "generated.csv")
     if generated:
         log(f"{len(generated)} generated descriptions/tags read from generated.csv")

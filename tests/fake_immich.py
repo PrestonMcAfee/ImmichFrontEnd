@@ -3,6 +3,7 @@
 
 Everything here is made up (people Alice and Bob, generic places, grey generated pictures). It
 answers only the calls ImmichFrontEnd makes, read-only:
+    GET  /api/tags;  POST /api/search/metadata with tagIds
     GET  /api/users/me, /api/albums, /api/albums?shared=true, /api/albums/<id>, /api/people
     POST /api/search/metadata, /api/search/smart
     GET  /api/assets/<id>/thumbnail?size=..., /api/assets/<id>/original, .../video/playback
@@ -25,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 KEY = "testkey"
 ME, OTHER = "00000000-0000-0000-0000-00000000000a", "00000000-0000-0000-0000-00000000000b"
 ALBUMS, ASSETS, MEMBERS = {}, {}, {}
+TAGS = {}   # tag id -> (value, [asset ids])
 NO_ALBUM = []                    # assets in no album
 
 
@@ -40,7 +42,7 @@ def asset(path, when, desc="", people=(), place=None, kind="IMAGE", size=(4000, 
          "isTrashed": False, "isArchived": False, "visibility": "timeline",
          "exifInfo": {"description": desc, "dateTimeOriginal": when, "city": city, "state": state,
                       "country": country, "exifImageWidth": size[0], "exifImageHeight": size[1]},
-         "people": [{"name": p, "isHidden": False} for p in people], "tags": []}
+         "people": [{"name": p, "isHidden": False} for p in people]}
     a.update(extra)
     ASSETS[a["id"]] = a
     return a
@@ -82,6 +84,7 @@ def library():
                  isArchived=True, visibility="archive")
     trash = asset("2025/Jan/trashed.jpg", "2025-01-13T12:00:00.000Z", "Trashed photo", isTrashed=True)
     small = asset("2025/Jan/small.jpg", "2025-01-14T12:00:00.000Z", "Small photo", size=(800, 600))
+    TAGS["tag-riverboat"] = ("Boats/Riverboat", [small["id"]])   # tags live apart, as in Immich
     album("2025-01 (Jan)", jan + [vid, live, half, gone, trash, small])
 
     # 2025 Feb: "2025/Feb" style name, with two sections
@@ -164,6 +167,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, [a for a in ALBUMS.values() if a["ownerId"] == ME])
         if p.startswith("/api/albums?shared=true"):
             return self.send(200, [a for a in ALBUMS.values() if a["ownerId"] != ME])
+        if p == "/api/tags":
+            return self.send(200, [{"id": k, "name": v.rsplit("/", 1)[-1], "value": v}
+                                   for k, (v, _) in TAGS.items()])
         m = re.match(r"/api/people\?withHidden=false&page=(\d+)&size=(\d+)", p)
         if m:   # Carol has no photos; Dave is hidden; one face has no name; two per page
             everyone = [{"name": "Alice", "isHidden": False}, {"name": "Bob", "isHidden": False},
@@ -188,7 +194,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         page, size = int(body.get("page", 1)), int(body.get("size", 100))
-        if self.path == "/api/search/metadata":
+        if self.path == "/api/search/metadata" and body.get("tagIds"):
+            items = [ASSETS[i] for i in TAGS.get(body["tagIds"][0], ("", []))[1]]
+        elif self.path == "/api/search/metadata":
             al = (body.get("albumIds") or [None])[0]
             ids = MEMBERS.get(al, []) if ALBUMS.get(al, {}).get("ownerId") == ME else []
             items = [ASSETS[i] for i in ids if not ASSETS[i]["isTrashed"]]
