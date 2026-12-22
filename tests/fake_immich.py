@@ -17,7 +17,7 @@ trashed photo, an album shared by someone else, and a photo in no album.
 Usage: python3 fake_immich.py PORT
 """
 import io
-import json
+import json, os
 import re
 import sys
 import uuid
@@ -48,6 +48,12 @@ def asset(path, when, desc="", people=(), place=None, kind="IMAGE", size=(4000, 
     return a
 
 
+V4 = os.environ.get("FAKE_IMMICH_VERSION", "3").startswith("4")
+# Immich 4 (FAKE_IMMICH_VERSION=4): albums name their owner only among albumUsers, the album list
+# holds shared-with-me albums too and ignores ?shared=true, an album no longer carries its
+# assets, and a search by album finds every photo in it, whoever owns it.
+
+
 def album(name, assets, description="", cover=None, owner=ME):
     al = {"id": uid("album:" + name), "albumName": name, "description": description,
           "ownerId": owner, "albumThumbnailAssetId": (cover or (assets[0] if assets else {})).get("id"),
@@ -55,6 +61,13 @@ def album(name, assets, description="", cover=None, owner=ME):
     ALBUMS[al["id"]] = al
     MEMBERS[al["id"]] = [a["id"] for a in assets]
     return al
+
+
+def v4_album(a):
+    users = [{"user": {"id": a["ownerId"]}, "role": "owner"}]
+    if a["ownerId"] != ME:
+        users.append({"user": {"id": ME}, "role": "viewer"})
+    return {k: v for k, v in a.items() if k != "ownerId"} | {"albumUsers": users}
 
 
 SPRINGFIELD = ("Springfield", "Illinois", "United States of America")
@@ -163,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path
         if p == "/api/users/me":
             return self.send(200, {"id": ME, "name": "Test User", "email": "test@example.com"})
+        if V4 and p.startswith("/api/albums") and not re.match(r"/api/albums/[0-9a-f-]", p):
+            return self.send(200, [v4_album(a) for a in ALBUMS.values()])
         if p == "/api/albums":
             return self.send(200, [a for a in ALBUMS.values() if a["ownerId"] == ME])
         if p.startswith("/api/albums?shared=true"):
@@ -180,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "hasNextPage": page * size < len(everyone), "total": len(everyone)})
         m = re.match(r"/api/albums/([0-9a-f-]+)", p)
         if m and m[1] in ALBUMS:
+            if V4:
+                return self.send(200, v4_album(ALBUMS[m[1]]))
             return self.send(200, dict(ALBUMS[m[1]], assets=[ASSETS[i] for i in MEMBERS[m[1]]]))
         m = re.match(r"/api/assets/([0-9a-f-]+)/(thumbnail|original|video/playback)(?:\?size=(\w+))?", p)
         if m and m[1] in ASSETS:
@@ -198,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             items = [ASSETS[i] for i in TAGS.get(body["tagIds"][0], ("", []))[1]]
         elif self.path == "/api/search/metadata":
             al = (body.get("albumIds") or [None])[0]
-            ids = MEMBERS.get(al, []) if ALBUMS.get(al, {}).get("ownerId") == ME else []
+            ids = MEMBERS.get(al, []) if V4 or ALBUMS.get(al, {}).get("ownerId") == ME else []
             items = [ASSETS[i] for i in ids if not ASSETS[i]["isTrashed"]]
         elif self.path == "/api/search/smart":
             # rank by shared words, best first; the unpublished photo ranks high on purpose

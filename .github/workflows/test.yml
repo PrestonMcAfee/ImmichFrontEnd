@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 jobs:
   test:
+    strategy:
+      matrix:
+        immich: ["3", "4"]          # the fake Immich behaves like Immich 3 or Immich 4
+    name: test (Immich ${{ matrix.immich }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -26,4 +30,6 @@ jobs:
           node --check web/site/app.js
           node --check web/site/worker.js
       - name: End-to-end test
+        env:
+          FAKE_IMMICH_VERSION: ${{ matrix.immich }}
         run: python tests/test_site.py

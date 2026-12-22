@@ -11,6 +11,8 @@ desktop and a phone screen.
     sudo apt install nginx            # only the program is needed; it need not be running
     python3 tests/test_site.py        # prints each check; exit status 0 if all passed
 
+`FAKE_IMMICH_VERSION=4 python3 tests/test_site.py` makes the fake behave like Immich 4 where its
+API differs from Immich 3 (album owners, the album list, albums without assets); GitHub runs both.
 `KEEP_TMP=1 python3 tests/test_site.py` keeps the temporary folder (data, logs, nginx config).
 GitHub runs the same test on every push (`.github/workflows/test.yml`).
 

@@ -148,12 +148,16 @@ class Immich:
                 return names
             page += 1
 
-    def albums(self, include_shared):
+    def albums(self, include_shared, me):
+        """Your albums, and with include_shared those others share with you. Immich 3 lists
+        only your own unless asked for ?shared=true; Immich 4 lists both and ignores that, so
+        albums are kept or dropped by their owner, which works with either."""
         out = {a["id"]: a for a in self.call("GET", "/api/albums") or []}
         if include_shared:
             for a in self.call("GET", "/api/albums?shared=true") or []:
                 out.setdefault(a["id"], a)
-        return list(out.values())
+            return list(out.values())
+        return [a for a in out.values() if album_owner(a) in (None, me)]
 
     def tagged(self):
         """{asset id: [tag values]}. Search results carry no tags, so ask, tag by tag, which
@@ -193,6 +197,18 @@ class Immich:
 
 
 # ----------------------------------------------------------------------------- albums
+def album_owner(a):
+    """Owner's user id: ownerId in Immich 3; in Immich 4 the album user with the owner role."""
+    if a.get("ownerId"):
+        return a["ownerId"]
+    if (a.get("owner") or {}).get("id"):
+        return a["owner"]["id"]
+    for u in a.get("albumUsers") or []:
+        if u.get("role") == "owner":
+            return (u.get("user") or {}).get("id")
+    return None
+
+
 def parse_album(name):
     """Album name -> (group, album, section) or None."""
     parts = [p.strip() for p in (name or "").split("/") if p.strip()]
@@ -417,7 +433,7 @@ def build(api):
     SEEN_PEOPLE.clear()
     me = api.me()
     log(f"Immich user: {me.get('name') or me.get('email')} ({me['id']})")
-    albums = api.albums(INCLUDE_SHARED)
+    albums = api.albums(INCLUDE_SHARED, me["id"])
     if not INCLUDE_SHARED:
         albums = [a for a in albums if a.get("ownerId", me["id"]) == me["id"]]
     log(f"{len(albums)} albums ({'including' if INCLUDE_SHARED else 'not including'} "
