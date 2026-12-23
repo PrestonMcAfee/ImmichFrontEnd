@@ -198,10 +198,11 @@ class Immich:
 
 # ----------------------------------------------------------------------------- versions
 def file_version(x):
-    """A short tag that changes when the photo's file or Immich's preview of it changes.
+    """A short tag that changes when the photo's file or Immich's preview of it changes
+    (Immich updates updatedAt when it writes new previews, and on other edits).
     Picture addresses carry it (img/<id>?v=<tag>), so a replaced photo gets a new address and
     neither nginx's cache nor a browser's keeps showing the old picture."""
-    key = "|".join(str(x.get(k) or "") for k in ("checksum", "thumbhash", "fileModifiedAt"))
+    key = "|".join(str(x.get(k) or "") for k in ("checksum", "thumbhash", "fileModifiedAt", "updatedAt"))
     key += f"|{PREVIEW_SIZE}"     # previews regenerated at a new size: change PREVIEW_SIZE to match
     return hashlib.sha1(key.encode()).hexdigest()[:8]
 
