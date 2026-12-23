@@ -100,8 +100,11 @@ def library():
                  isArchived=True, visibility="archive")
     trash = asset("2025/Jan/trashed.jpg", "2025-01-13T12:00:00.000Z", "Trashed photo", isTrashed=True)
     small = asset("2025/Jan/small.jpg", "2025-01-14T12:00:00.000Z", "Small photo", size=(800, 600))
+    # a 2560 x 1920 photo whose Immich preview is only 800 x 600 (a low preview setting)
+    lowprev = asset("2025/Jan/lowprev.heic", "2025-01-14T13:00:00.000Z", "Low preview", size=(2560, 1920),
+          _preview=(800, 600))
     TAGS["tag-riverboat"] = ("Boats/Riverboat", [small["id"]])   # tags live apart, as in Immich
-    album("2025-01 (Jan)", jan + [vid, live, half, gone, trash, small])
+    album("2025-01 (Jan)", jan + [vid, live, half, gone, trash, small, lowprev])
 
     # 2025 Feb: "2025/Feb" style name, with two sections
     feb = [asset(f"2025/Feb/IMG_{i:03d}.jpg", f"2025-02-0{i + 1}T09:00:00.000Z", f"February {i}")
@@ -145,7 +148,7 @@ library()
 
 def picture(a, size):
     from PIL import Image, ImageDraw
-    w, h = {"thumbnail": (250, 188), "preview": (1440, 1080)}.get(size, (800, 600))
+    w, h = {"thumbnail": (250, 188), "preview": a.get("_preview", (1440, 1080))}.get(size, (800, 600))
     g = int(a["id"][:2], 16) // 2 + 60
     im = Image.new("RGB", (w, h), (g, g, g))
     ImageDraw.Draw(im).text((12, 12), a["originalFileName"] + "  " + a["exifInfo"]["description"],

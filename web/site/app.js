@@ -131,16 +131,23 @@ async function media(g, dir, photosOnly) {
 // a photo's addresses carry its version tag, so a replaced file is fetched anew
 const ver = it => (it[8] ? "?v=" + it[8] : "");
 const img = $("imgdisplay"), vid = $("viddisplay"), pd = $("photodiv");
-// A picture is shrunk to fit but never enlarged past its own size when it is at full
-// resolution: an original, or a preview smaller than Immich's preview size (the photo itself
-// is that small). A full-size preview of a bigger photo still fills the space.
-// The white backdrop covers exactly the picture as drawn (top left in the img box).
+// A picture fills the space but is never shown larger than the photo itself: an original is
+// capped at its own size, and a preview (which Immich may make much smaller than the photo, say
+// 800 pixels for a 2560-pixel photo) may be enlarged up to the photo's size, which the builder
+// supplies as its long side. Without that, a preview smaller than Immich's preview size is
+// taken to be the whole photo. The white backdrop covers exactly the picture as drawn.
 function fitBack() {
-  const b = $("imgback"), nw = img.naturalWidth, nh = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
+  const b = $("imgback"), nw = img.naturalWidth, nh = img.naturalHeight;
+  img.style.maxWidth = img.style.maxHeight = "";
+  const bw = img.clientWidth, bh = img.clientHeight;
   if (!img.complete || !nw || !nh || !bw || !bh) { b.style.width = b.style.height = "0"; return; }
-  const noup = pd.classList.contains("orig") || Math.max(nw, nh) < ((S.idx && S.idx.preview) || 1440);
-  img.classList.toggle("noup", noup);
-  const k = Math.min(bw / nw, bh / nh, noup ? 1 : Infinity);
+  const big = Math.max(nw, nh), olong = +img.dataset.olong || 0;
+  const limit = pd.classList.contains("orig") ? 1
+              : olong ? Math.max(olong / big, 1)
+              : big < ((S.idx && S.idx.preview) || 1440) ? 1 : Infinity;
+  const fit = Math.min(bw / nw, bh / nh), k = Math.min(fit, limit);
+  img.classList.toggle("noup", limit <= 1);
+  if (k < fit) { img.style.maxWidth = Math.round(nw * k) + "px"; img.style.maxHeight = Math.round(nh * k) + "px"; }
   b.style.left = img.offsetLeft + "px"; b.style.top = img.offsetTop + "px";
   b.style.width = Math.round(nw * k) + "px"; b.style.height = Math.round(nh * k) + "px";
 }
@@ -175,7 +182,7 @@ async function show(g) {
     // an original PDF: the browser's own viewer on a computer; on a phone, which mostly cannot
     // show a PDF inside a page, its first page and an Open PDF button
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
-    pd.classList.add("doc"); pd.classList.remove("orig");
+    pd.classList.add("doc"); pd.classList.remove("orig"); img.classList.remove("noup"); img.dataset.olong = it[9] || 0;
     img.src = "img/" + it[0] + ver(it);
     $("docopen").href = pdfUrl;
     if (document.body.classList.contains("desktop")) $("docframe").src = pdfUrl + "#view=FitH";
@@ -187,6 +194,7 @@ async function show(g) {
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
     pd.classList.toggle("orig", !!it[6]);
     img.classList.toggle("noup", !!it[6]);
+    img.dataset.olong = it[9] || 0;
     img.src = src;
     fitBack();
   }

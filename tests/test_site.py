@@ -166,7 +166,7 @@ def data_checks(s):
           [("2025", "February"), ("2025", "January"), ("2024", "December"), ("Travel", "Italy"),
            ("Travel", "Scans")],
           "albums in menu order; '2025-01 (Jan)' and '2025/Feb' both read", idx["months"])
-    check((idx["photos"], idx["videos"], idx["pdfs"]) == (43, 1, 1), "counts: 43 photos, 1 video, 1 PDF",
+    check((idx["photos"], idx["videos"], idx["pdfs"]) == (44, 1, 1), "counts: 44 photos, 1 video, 1 PDF",
           (idx["photos"], idx["videos"], idx["pdfs"]))
     v = s.tmp / "data/site" / idx["version"]
     m = {(x["y"], x["m"]): json.loads((v / f"m{i}.json").read_text()) for i, x in enumerate(idx["months"])}
@@ -369,8 +369,20 @@ def browser_checks(s, idx, m):
         p.set_viewport_size({"width": 2400, "height": 1600})
         p.wait_for_timeout(300)
         big = ev("[Math.round($('imgback').getBoundingClientRect().width), img.naturalWidth, img.clientWidth, getComputedStyle(img).objectFit]")
-        check(big[0] == big[1] and big[2] > big[1] and big[3] == "scale-down",
+        check(big[0] == big[1] and big[3] == "scale-down",
               "small original on a big screen: shown at its own size, not enlarged", big)
+        low = next(it[0] for it in m[("2025", "Jan")]["items"] if it[5] == "lowprev.heic")
+        p.goto(s.url + "?id=" + low)
+        p.wait_for_function("S.curItem && S.curItem[5] === 'lowprev.heic' && img.complete && img.naturalWidth > 0")
+        p.wait_for_timeout(200)
+        lp = ev("""(() => { const r = $('imgback').getBoundingClientRect(); return [img.naturalWidth, Math.round(img.getBoundingClientRect().width),
+                   Math.round(Math.min($('photodiv').clientWidth, $('photodiv').clientHeight * 4 / 3, 2560))]; })()""")
+        check(lp[0] == 800 and abs(lp[1] - lp[2]) <= 2,
+              "small preview of a big photo: enlarged to fill the space, up to the photo's own 2560 pixels", lp)
+        p.set_viewport_size({"width": 4400, "height": 3000})
+        p.wait_for_timeout(300)
+        wide = ev("[Math.round(img.getBoundingClientRect().width), $('photodiv').clientWidth]")
+        check(wide[0] == 2560 and wide[1] > 2560, "on a screen wider than the photo: no larger than its 2560 pixels", wide)
         p.set_viewport_size({"width": 1600, "height": 900})
         p.keyboard.press("ArrowLeft")
         p.wait_for_function("S.curItem && S.curItem[5] !== 'small.jpg'")

@@ -162,7 +162,7 @@ Info/Help in More lists everything. In short:
 | `IMMICH_NETWORK` | immich_default | Immich's Docker network |
 | `TZ` | UTC | Time zone for log times, e.g. `America/Los_Angeles` |
 | `CACHE_SIZE` | 10g | Disk for cached thumbnails and previews |
-| `PREVIEW_SIZE` | 1440 | Immich's preview size (Administration > Settings > Image); photos no larger, and GIFs, are shown as the original file |
+| `PREVIEW_SIZE` | 1440 | Immich's preview size (Administration > Settings > Image); photos no larger, and GIFs, are shown as the original file. Pictures fill the space but are never shown larger than the photo itself |
 
 `.env.example` explains each setting. After changing `.env`: `docker compose up -d`. To rebuild
 the data now instead of waiting: `docker compose restart builder`. New photos appear when they

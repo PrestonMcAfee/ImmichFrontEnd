@@ -301,6 +301,18 @@ def names_phrase(names):
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def long_side(asset):
+    """The photo's longer side in pixels (0 if Immich doesn't know): the page enlarges a small
+    preview up to this, never beyond."""
+    ex = asset.get("exifInfo") or {}
+    w = asset.get("width") or ex.get("exifImageWidth") or 0
+    h = asset.get("height") or ex.get("exifImageHeight") or 0
+    try:
+        return int(max(w, h))
+    except (TypeError, ValueError):
+        return 0
+
+
 def show_original(asset):
     """1 if the site should show the original file rather than Immich's preview: a GIF (so
     animations play) or a photo a browser can show that is no bigger than the preview."""
@@ -511,9 +523,10 @@ def build(api):
     # of the sub-album's description if short (else its name), diary the rest, start the position of the
     # sub-album's cover photo (else its first photo).
     # Photo/video row: [id, "p" or "v", description, hidden tags, date, file name, 1 if the site
-    # shows the original file instead of Immich's preview, "", version tag (see file_version)].
+    # shows the original file instead of Immich's preview, "", version tag (see file_version),
+    # the photo's long side in pixels].
     # PDF row (its pages in Immich, shown once as the original PDF): [id of its first page, "d",
-    # description, hidden tags, date, PDF file name, 0, path in the pdfs folder, version tag].
+    # description, hidden tags, date, PDF file name, 0, path in the pdfs folder, version tag, long side].
     month_items, month_meta = [], []
     doc_first = {}                                       # PDF path -> asset id of its row
     for g, a in keys:
@@ -546,11 +559,11 @@ def build(api):
                     name = re.sub(r",?\s*page\s*\d+\s*$", "", raw, flags=re.I).strip()
                     stem = rel.rsplit("/", 1)[-1][:-4].replace("_", " ")
                     out.append([x["id"], "d", name or stem, ";".join(hidden), when(x)[:16],
-                                rel.rsplit("/", 1)[-1], 0, rel, file_version(x)])
+                                rel.rsplit("/", 1)[-1], 0, rel, file_version(x), long_side(x)])
                     doc_first[rel] = doc_first.get(rel, x["id"])
                     continue
                 out.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
-                            x.get("originalFileName") or "", show_original(x), "", file_version(x)])
+                            x.get("originalFileName") or "", show_original(x), "", file_version(x), long_side(x)])
             return out
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
