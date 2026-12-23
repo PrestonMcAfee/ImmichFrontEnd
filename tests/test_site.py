@@ -383,6 +383,8 @@ def browser_checks(s, idx, m):
         p.wait_for_timeout(300)
         wide = ev("[Math.round(img.getBoundingClientRect().width), $('photodiv').clientWidth]")
         check(wide[0] == 2560 and wide[1] > 2560, "on a screen wider than the photo: no larger than its 2560 pixels", wide)
+        p.goto(s.url + "?id=" + small)
+        p.wait_for_function("S.curItem && S.curItem[5] === 'small.jpg'")
         p.set_viewport_size({"width": 1600, "height": 900})
         p.keyboard.press("ArrowLeft")
         p.wait_for_function("S.curItem && S.curItem[5] !== 'small.jpg'")
