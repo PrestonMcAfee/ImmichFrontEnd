@@ -182,6 +182,8 @@ def data_checks(s):
     nodesc = next(it for it in jan if it[5] == "IMG_005.jpg")
     check(nodesc[2] == "Springfield, IL", "no description: people and place", nodesc[2])
     check(next(it for it in jan if it[5] == "small.jpg")[6] == 1, "small photo shown as its original")
+    check(all(len(it) > 8 and re.fullmatch(r"[0-9a-f]{8}", it[8]) for it in jan if it[1] in "pvd"),
+          "every photo carries a version tag (a replaced file gets new picture addresses)")
     check("Boats/Riverboat" in next(it for it in jan if it[5] == "small.jpg")[3],
           "Immich tags reach the hidden tags (search results have none; read tag by tag)")
     dec = m[("2024", "Dec")]["items"]
@@ -362,6 +364,7 @@ def browser_checks(s, idx, m):
         p.wait_for_function("img.complete && $('imgback').offsetWidth > 0")
         bk = ev("""(() => { const b = $('imgback').getBoundingClientRect(), k = Math.min(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight, 1);
                    return [Math.round(b.width), Math.round(b.height), Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k)]; })()""")
+        check("?v=" in ev("img.getAttribute('src')"), "picture address carries the version tag", ev("img.getAttribute('src')"))
         check(bk[:2] == bk[2:], "original shown as it is: white backdrop exactly behind it (transparent GIFs)", bk)
         p.set_viewport_size({"width": 2400, "height": 1600})
         p.wait_for_timeout(300)

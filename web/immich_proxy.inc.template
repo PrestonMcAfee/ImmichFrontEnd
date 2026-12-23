@@ -5,7 +5,7 @@ proxy_set_header Authorization "";
 proxy_hide_header Set-Cookie;
 proxy_ignore_headers Cache-Control Expires Set-Cookie;
 proxy_cache immich;
-proxy_cache_key $uri;
+proxy_cache_key $uri$arg_v;   # ?v= is the photo's version tag: a replaced file gets a new entry
 proxy_cache_valid 200 60d;
 proxy_cache_valid 404 1m;
 proxy_cache_lock on;

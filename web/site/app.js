@@ -128,6 +128,8 @@ async function media(g, dir, photosOnly) {
 }
 
 // ----------------------------------------------------------------------------- showing
+// a photo's addresses carry its version tag, so a replaced file is fetched anew
+const ver = it => (it[8] ? "?v=" + it[8] : "");
 const img = $("imgdisplay"), vid = $("viddisplay"), pd = $("photodiv");
 // A picture is shrunk to fit but never enlarged past its own size when it is at full
 // resolution: an original, or a preview smaller than Immich's preview size (the photo itself
@@ -167,18 +169,18 @@ async function show(g) {
   if (it[1] !== "d") { pd.classList.remove("doc"); $("docframe").removeAttribute("src"); }
   if (it[1] === "v") {
     pd.classList.add("video");
-    vid.poster = "img/" + it[0]; vid.src = "video/" + it[0];
+    vid.poster = "img/" + it[0] + ver(it); vid.src = "video/" + it[0] + ver(it);
     vid.play().catch(() => {});
   } else if (it[1] === "d") {
     // an original PDF: the browser's own viewer on a computer; on a phone, which mostly cannot
     // show a PDF inside a page, its first page and an Open PDF button
     pd.classList.remove("video"); vid.pause(); vid.removeAttribute("src"); vid.load();
     pd.classList.add("doc"); pd.classList.remove("orig");
-    img.src = "img/" + it[0];
+    img.src = "img/" + it[0] + ver(it);
     $("docopen").href = pdfUrl;
     if (document.body.classList.contains("desktop")) $("docframe").src = pdfUrl + "#view=FitH";
   } else {
-    const src = (it[6] ? "orig/" : "img/") + it[0];
+    const src = (it[6] ? "orig/" : "img/") + it[0] + ver(it);
     const ok = await preload(src, 10000);
     if (S.want !== null && S.want !== g) return;          // something newer was asked for
     if (!ok) { $("picname").textContent = "Could not load this photo within 10 seconds."; $("loadtime").textContent = "> 10 sec"; lit(false); }
@@ -191,7 +193,7 @@ async function show(g) {
   // Download: the original file, unless the photo shown is the original already
   const dl = $("dlbtn"), showDl = it[1] !== "p" || !it[6];
   dl.classList.toggle("off", !showDl); $("dlmore").style.display = showDl ? "" : "none";
-  dl.href = it[1] === "d" ? pdfUrl : "orig/" + it[0]; dl.setAttribute("download", it[5] || it[0]);
+  dl.href = it[1] === "d" ? pdfUrl : "orig/" + it[0] + ver(it); dl.setAttribute("download", it[5] || it[0]);
   const secs = ((performance.now() - t0) / 1000).toFixed(2);
   S.cur = g; S.curItem = it;
   const albumChanged = mi !== S.curMi;
@@ -200,7 +202,7 @@ async function show(g) {
   if (albumChanged) buildNav(mi, album);
   highlight(g);
   syncMenus(mi);
-  pushHist(g, it[0]);
+  pushHist(g, it[0] + ver(it));
   if (S.sounds) say(it[2]);
   try { history.replaceState(null, "", "?id=" + it[0]); } catch (e) {}
   lit(false);
@@ -218,7 +220,7 @@ function preload(src, ms) {
   });
 }
 async function prefetch(g) {
-  try { const n = await media(g + 1, 1, true); const [, it] = await itemAt(n); if (it[1] === "p") new Image().src = (it[6] ? "orig/" : "img/") + it[0]; } catch (e) {}
+  try { const n = await media(g + 1, 1, true); const [, it] = await itemAt(n); if (it[1] === "p") new Image().src = (it[6] ? "orig/" : "img/") + it[0] + ver(it); } catch (e) {}
 }
 
 function showText(it, secs) {

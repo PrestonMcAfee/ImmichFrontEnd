@@ -17,6 +17,8 @@ trashed photo, an album shared by someone else, and a photo in no album.
 Usage: python3 fake_immich.py PORT
 """
 import io
+import base64
+import hashlib
 import json, os
 import re
 import sys
@@ -42,7 +44,8 @@ def asset(path, when, desc="", people=(), place=None, kind="IMAGE", size=(4000, 
          "isTrashed": False, "isArchived": False, "visibility": "timeline",
          "exifInfo": {"description": desc, "dateTimeOriginal": when, "city": city, "state": state,
                       "country": country, "exifImageWidth": size[0], "exifImageHeight": size[1]},
-         "people": [{"name": p, "isHidden": False} for p in people]}
+         "people": [{"name": p, "isHidden": False} for p in people],
+         "checksum": base64.b64encode(hashlib.sha1(path.encode()).digest()).decode(), "thumbhash": "th" + path}
     a.update(extra)
     ASSETS[a["id"]] = a
     return a

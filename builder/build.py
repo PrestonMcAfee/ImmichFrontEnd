@@ -196,6 +196,15 @@ class Immich:
         return items
 
 
+# ----------------------------------------------------------------------------- versions
+def file_version(x):
+    """A short tag that changes when the photo's file or Immich's preview of it changes.
+    Picture addresses carry it (img/<id>?v=<tag>), so a replaced photo gets a new address and
+    neither nginx's cache nor a browser's keeps showing the old picture."""
+    key = "|".join(str(x.get(k) or "") for k in ("checksum", "thumbhash", "fileModifiedAt"))
+    return hashlib.sha1(key.encode()).hexdigest()[:8]
+
+
 # ----------------------------------------------------------------------------- albums
 def album_owner(a):
     """Owner's user id: ownerId in Immich 3; in Immich 4 the album user with the owner role."""
@@ -502,9 +511,9 @@ def build(api):
     # of the sub-album's description if short (else its name), diary the rest, start the position of the
     # sub-album's cover photo (else its first photo).
     # Photo/video row: [id, "p" or "v", description, hidden tags, date, file name, 1 if the site
-    # shows the original file instead of Immich's preview].
+    # shows the original file instead of Immich's preview, "", version tag (see file_version)].
     # PDF row (its pages in Immich, shown once as the original PDF): [id of its first page, "d",
-    # description, hidden tags, date, PDF file name, 0, path in the pdfs folder].
+    # description, hidden tags, date, PDF file name, 0, path in the pdfs folder, version tag].
     month_items, month_meta = [], []
     doc_first = {}                                       # PDF path -> asset id of its row
     for g, a in keys:
@@ -537,11 +546,11 @@ def build(api):
                     name = re.sub(r",?\s*page\s*\d+\s*$", "", raw, flags=re.I).strip()
                     stem = rel.rsplit("/", 1)[-1][:-4].replace("_", " ")
                     out.append([x["id"], "d", name or stem, ";".join(hidden), when(x)[:16],
-                                rel.rsplit("/", 1)[-1], 0, rel])
+                                rel.rsplit("/", 1)[-1], 0, rel, file_version(x)])
                     doc_first[rel] = doc_first.get(rel, x["id"])
                     continue
                 out.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
-                            x.get("originalFileName") or "", show_original(x)])
+                            x.get("originalFileName") or "", show_original(x), "", file_version(x)])
             return out
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
