@@ -207,7 +207,7 @@ async function show(g) {
   const albumChanged = mi !== S.curMi;
   S.curMi = mi;
   showText(it, secs);
-  if (albumChanged) buildNav(mi, album);
+  if (albumChanged) { buildNav(mi, album); setEdge(true); }
   highlight(g);
   syncMenus(mi);
   pushHist(g, it[0] + ver(it));
@@ -357,11 +357,24 @@ function gotobot() { const t = $("navbot"); if (t) t.scrollIntoView({ behavior: 
 // ----------------------------------------------------------------------------- moving
 async function nextPic() { autooff(); go(await media(S.cur + 1, 1, false)); }
 async function prevPic() { autooff(); go(await media(S.cur - 1, -1, false)); }
-async function firstOfAlbum() { autooff(); go(await media(S.months[S.curMi].off, 1, false)); }
+// The phone's ⇥ button jumps to the album's last photo and becomes ⇤, which jumps back to its
+// first; reaching another album, by any route, turns it back into ⇥.
+function setEdge(toEnd) {
+  const b = $("c-first"); S.edgeEnd = toEnd;
+  b.innerHTML = toEnd ? "&#8677;" : "&#8676;";
+  b.title = toEnd ? "Last photo of this album" : "First photo of this album";
+}
+async function edgeOfAlbum() {
+  autooff();
+  const m = S.months[S.curMi], toEnd = S.edgeEnd !== false;
+  const g = toEnd ? await media(m.off + m.n - 1, -1, false) : await media(m.off, 1, false);
+  setEdge(!toEnd);
+  go(g);
+}
 $("nextpic").onclick = nextPic; $("prevpic").onclick = prevPic;
 $("title").onclick = () => { autooff(); go(home()); };
 $("mup").onclick = earlierAlbum; $("mdn").onclick = laterAlbum;
-$("c-first").onclick = firstOfAlbum; $("c-up").onclick = earlierAlbum; $("c-dn").onclick = laterAlbum;
+$("c-first").onclick = edgeOfAlbum; $("c-up").onclick = earlierAlbum; $("c-dn").onclick = laterAlbum;
 $("c-prev").onclick = prevPic; $("c-next").onclick = nextPic;
 $("c-info").onclick = e => { e.stopPropagation(); toggle("more"); };
 $("morebtn").onclick = () => toggle("more");
