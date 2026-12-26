@@ -104,7 +104,13 @@ def library():
     lowprev = asset("2025/Jan/lowprev.heic", "2025-01-14T13:00:00.000Z", "Low preview", size=(2560, 1920),
           _preview=(800, 600))
     TAGS["tag-riverboat"] = ("Boats/Riverboat", [small["id"]])   # tags live apart, as in Immich
-    album("2025-01 (Jan)", jan + [vid, live, half, gone, trash, small, lowprev])
+    # in a subfolder of the January folder, dated February, with date words and the place twice
+    # in its '##' tags and again as Immich's Location tag (which comes with its parent tag)
+    snork = asset("2025/Jan/Snorkel/60.jpg", "2025-02-03T10:00:00.000Z",
+                  "Snorkel trip##Feb;2025;Geo=Springfield,IL", place=SPRINGFIELD)
+    TAGS["tag-location"] = ("Location", [snork["id"]])
+    TAGS["tag-location-spr"] = ("Location/Springfield, IL", [snork["id"]])
+    album("2025-01 (Jan)", jan + [vid, live, half, gone, trash, small, lowprev, snork])
 
     # 2025 Feb: "2025/Feb" style name, with two sections
     feb = [asset(f"2025/Feb/IMG_{i:03d}.jpg", f"2025-02-0{i + 1}T09:00:00.000Z", f"February {i}")

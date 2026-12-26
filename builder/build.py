@@ -342,8 +342,69 @@ def keep(asset):
     return asset.get("type") in ("IMAGE", "VIDEO")
 
 
-def describe(asset, generated):
-    """-> (description, [hidden tags], type letter)."""
+def date_words(w):
+    """'April 2026' for a date: searchable, though no longer shown among the tags."""
+    return f"{LONG[int(w[5:7]) - 1]} {w[:4]}" if w and len(w) >= 7 and w[5:7].isdigit() else ""
+
+
+def tidy_tags(tags, w):
+    """-> (tags, places). Drops a parent tag whose child is also there (Immich gives a photo
+    tagged Location/Mesa both 'Location' and 'Location/Mesa'), date words that only repeat the
+    photo's own date (Apr, April, 2026), and takes out place tags (Geo=..., Location/...)."""
+    own = set()
+    if w:
+        own = {w[:4], MONTHS[int(w[5:7]) - 1].lower(), LONG[int(w[5:7]) - 1].lower()}
+    out, places = [], []
+    for t in tags:
+        m = re.match(r"(?i)\s*(geo|location|place)\s*[=:/]\s*(.+)$", t)
+        if m:
+            places.append(m[2].strip())
+            continue
+        low = t.lower().strip()
+        if low in ("geo", "location", "place"):
+            continue
+        if any(o != t and o.lower().startswith(low + "/") for o in tags):
+            continue
+        if low in own:
+            continue
+        out.append(t)
+    return out, places
+
+
+def date_disagrees(w, album):
+    """Does the photo's date (YYYY-MM-...) fall outside its year / month album?"""
+    g, a = album
+    if not is_year(g):
+        return False
+    if w[:4] != g:
+        return True
+    return a in MONTHS and MONTHS.index(a) != int(w[5:7]) - 1
+
+
+def shown_name(asset, album):
+    """The file name as shown: with the folders below the album's own folder, so a photo in
+    .../2026/Apr/Snorkel/60.jpg in the album 2026 / Apr reads Snorkel/60.jpg. The album's folder
+    is the last folder named like a year, a month or the album; with none of those, the name alone."""
+    name = asset.get("originalFileName") or ""
+    folders = (asset.get("originalPath") or "").replace("\\", "/").split("/")[:-1]
+    g, a = album or ("", "")
+    marks = {g.lower(), a.lower()} - {""}
+    months = {m.lower() for m in MONTHS + LONG}
+    last = -1
+    for i, f in enumerate(folders):
+        fl = f.lower()
+        if fl in marks or fl in months or re.fullmatch(r"\d{4}([-_ ]\d{2})?([-_ ].*)?", fl):
+            last = i
+    if last < 0:
+        return name
+    return "/".join([f for f in folders[last + 1:] if f] + [name])
+
+
+def describe(asset, generated, album=None):
+    """-> (description, [hidden tags], type letter). album: (group, album name) the photo is in.
+    The info bar shows the album and the date already, so date words are left out of the tags
+    unless the photo's date disagrees with its album; place names are given once, as
+    'Location: ...', with a second only where a tag names a different place."""
     ex = asset.get("exifInfo") or {}
     raw = ex.get("description") or ""
     desc, _, oldtags = raw.partition("##")         # '##' tags, as on mcafeefamily
@@ -375,11 +436,16 @@ def describe(asset, generated):
         desc = f"{d.day} {LONG[d.month - 1]} {d.year}"
     if not desc:
         desc = "Untitled"
-    extra = people + tags + gtags
-    if where:
-        extra.append(where)
-    if w:
-        extra += [LONG[int(w[5:7]) - 1], w[:4]]          # "June" (a search for "jun" finds it too)
+    tags, places = tidy_tags(tags + gtags, w)
+    extra = people + tags
+    if w and album and date_disagrees(w, album):
+        extra.append(f"{LONG[int(w[5:7]) - 1]} {w[:4]}")
+    seen_places = set()
+    for pl in ([where] if where else []) + places:
+        k = re.sub(r"[^0-9a-z]+", "", pl.lower())
+        if k and k not in seen_places:
+            seen_places.add(k)
+            extra.append("Location: " + pl)
     # duplicates differing only in spaces/punctuation ('Hermosa Beach,CA' and 'Hermosa Beach, CA')
     # are dropped, as are tags already in the description
     seen, hidden = set(), []
@@ -388,7 +454,8 @@ def describe(asset, generated):
     for t in extra:
         t = t.replace(";", ",").replace("##", "").strip()
         k = squash(t)
-        if k and k not in seen and k not in dl:
+        bare = squash(t[len("Location: "):]) if t.startswith("Location: ") else k
+        if k and k not in seen and bare not in dl:
             seen.add(k)
             hidden.append(t)
     return desc, hidden, ("v" if asset["type"] == "VIDEO" else "p")
@@ -550,7 +617,7 @@ def build(api):
                 if x["id"] in seen:
                     continue
                 seen.add(x["id"])
-                d, hidden, t = describe(x, generated)
+                d, hidden, t = describe(x, generated, (g, a))
                 pg = page_of.get(x["id"])
                 if pg:                                   # a page of an original PDF
                     rel = pg[0]
@@ -565,7 +632,7 @@ def build(api):
                     doc_first[rel] = doc_first.get(rel, x["id"])
                     continue
                 out.append([x["id"], t, d, ";".join(hidden), when(x)[:16],
-                            x.get("originalFileName") or "", show_original(x), "", file_version(x), long_side(x)])
+                            shown_name(x, (g, a)), show_original(x), "", file_version(x), long_side(x)])
             return out
 
         in_sections = {x["id"] for sec in node["sections"].values() for x in sec["assets"]}
@@ -635,7 +702,7 @@ def build(api):
             for j, it in enumerate(month_items[i]):
                 if it[1] in ("p", "v", "d"):
                     rows.append((meta["off"] + j, it[0], it[1],
-                                 (it[2] + "##" + it[3] + ";" + it[5]).lower()))
+                                 (it[2] + "##" + it[3] + ";" + it[5] + ";" + date_words(it[4])).lower()))
         rows.sort()
         files[f"s{k}.json"] = {"g": [r[0] for r in rows], "id": [r[1] for r in rows],
                                "t": "".join(r[2] for r in rows), "x": [r[3] for r in rows]}
@@ -646,7 +713,7 @@ def build(api):
     except RuntimeError as e:
         log(f"  could not read Immich's people ({e}); using the names found on photos")
         names = sorted(SEEN_PEOPLE)
-    texts = [(it[2] + "##" + it[3] + ";" + it[5]).lower()
+    texts = [(it[2] + "##" + it[3] + ";" + it[5] + ";" + date_words(it[4])).lower()
              for items in month_items for it in items if it[1] == "p"]
     counts = sorted(((sum(1 for x in texts if n.lower() in x), n) for n in names),
                     key=lambda c: (-c[0], c[1].lower()))

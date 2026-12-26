@@ -106,6 +106,14 @@ which search covers: people Immich recognised, Immich tags, the place (city, sta
 the month and year it was taken ("June", "2018"), and the file name. Text after `##` in a description is treated as tags too
 (the mcafeefamily convention).
 
+The tags shown in the info bar leave out what is shown already or said twice. The month and
+year appear only when the photo's date falls outside its year or month album (the info bar shows
+the album and the date). A place appears once, as `Location: Mesa, Indonesia`, whether it comes
+from Immich's place, a `Geo=` tag or an Immich tag such as `Location/Mesa, Indonesia`; a second
+`Location:` appears only when a tag names a different place. A parent Immich tag is dropped
+when its child is there. The file name includes the folders below the album's own folder, such
+as `Snorkel/60.jpg`. Search still finds photos by month and year.
+
 A photo without a description gets one from its people and place, e.g. "Ellie and Sophie,
 Hermosa Beach, CA", or else its date.
 

@@ -166,7 +166,7 @@ def data_checks(s):
           [("2025", "February"), ("2025", "January"), ("2024", "December"), ("Travel", "Italy"),
            ("Travel", "Scans")],
           "albums in menu order; '2025-01 (Jan)' and '2025/Feb' both read", idx["months"])
-    check((idx["photos"], idx["videos"], idx["pdfs"]) == (44, 1, 1), "counts: 44 photos, 1 video, 1 PDF",
+    check((idx["photos"], idx["videos"], idx["pdfs"]) == (45, 1, 1), "counts: 45 photos, 1 video, 1 PDF",
           (idx["photos"], idx["videos"], idx["pdfs"]))
     v = s.tmp / "data/site" / idx["version"]
     m = {(x["y"], x["m"]): json.loads((v / f"m{i}.json").read_text()) for i, x in enumerate(idx["months"])}
@@ -177,8 +177,15 @@ def data_checks(s):
     check(sum(1 for it in jan if it[1] == "v") == 1, "motion-photo video half left out, real video kept")
     check(all(a < b for a, b in zip([it[4] for it in jan], [it[4] for it in jan][1:])), "an album runs forward in time")
     plain = next(it for it in jan if it[2].startswith("Snow day 0"))
-    check("Springfield, IL" in plain[3] and "January" in plain[3] and "2025" in plain[3],
-          "hidden tags: place, full month name, year", plain[3])
+    check(plain[3] == "Location: Springfield, IL",
+          "hidden tags: the place, labelled; no date words (the info bar has the date)", plain[3])
+    sn = next(it for it in jan if it[5].endswith("60.jpg"))
+    check(sn[5] == "Snorkel/60.jpg", "file name shows the folders below the album's folder", sn[5])
+    check(sn[3] == "February 2025;Location: Springfield, IL",
+          "date shown only when it disagrees with the album; place once from Geo=, Location tags and Immich", sn[3])
+    shards = [json.loads(f.read_text()) for f in v.glob("s*.json")]
+    xs = [x for sh in shards for i, x in zip(sh["id"], sh["x"]) if i == plain[0]]
+    check(xs and "january 2025" in xs[0], "date words stay searchable", xs)
     nodesc = next(it for it in jan if it[5] == "IMG_005.jpg")
     check(nodesc[2] == "Springfield, IL", "no description: people and place", nodesc[2])
     check(next(it for it in jan if it[5] == "small.jpg")[6] == 1, "small photo shown as its original")

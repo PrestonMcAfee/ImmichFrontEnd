@@ -201,7 +201,7 @@ async function show(g) {
   // Download: the original file, unless the photo shown is the original already
   const dl = $("dlbtn"), showDl = it[1] !== "p" || !it[6];
   dl.classList.toggle("off", !showDl); $("dlmore").style.display = showDl ? "" : "none";
-  dl.href = it[1] === "d" ? pdfUrl : "orig/" + it[0] + ver(it); dl.setAttribute("download", it[5] || it[0]);
+  dl.href = it[1] === "d" ? pdfUrl : "orig/" + it[0] + ver(it); dl.setAttribute("download", (it[5] || it[0]).split("/").pop());
   const secs = ((performance.now() - t0) / 1000).toFixed(2);
   S.cur = g; S.curItem = it;
   const albumChanged = mi !== S.curMi;
